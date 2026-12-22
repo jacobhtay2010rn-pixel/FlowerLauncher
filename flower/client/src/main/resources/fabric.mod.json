@@ -1,0 +1,18 @@
+{
+    "schemaVersion": 1,
+    "id": "flower_client",
+    "version": "0.3.0",
+    "name": "Flower Client",
+    "description": "Original Sakura-themed Flower branding and optional local Bloom frame-time telemetry.",
+    "authors": ["Flower Client"],
+    "license": "GPL-3.0-only",
+    "icon": "assets/flower_client/icon.png",
+    "environment": "client",
+    "entrypoints": { "client": ["io.flower.client.FlowerClient"] },
+    "mixins": ["flower-client.mixins.json"],
+    "depends": {
+        "fabricloader": ">=0.20.1",
+        "minecraft": "1.21.11",
+        "java": ">=21"
+    }
+}

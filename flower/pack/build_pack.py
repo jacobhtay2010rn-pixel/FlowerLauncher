@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build a locked .mrpack from exact Modrinth versions. JARs are not redistributed."""
+"""Refresh the verified lock for exact Modrinth versions. Third-party JARs are not redistributed."""
 import hashlib, io, json, pathlib, re, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,7 +19,7 @@ RELEASES = {
 }
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "launcher/resources/sakura/packs"
-UA = "FlowerLauncher/0.2 (source-development compatibility verification)"
+UA = "FlowerLauncher/0.3 (source-development compatibility verification)"
 def fetch(url, limit):
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as reply:
         if urllib.parse.urlparse(reply.geturl()).scheme != "https":
@@ -77,14 +77,6 @@ def main():
         raise ValueError("Fabric loader not listed as stable")
     lock = {"minecraft": MC, "fabric_loader": LOADER, "mods": rows}
     (OUT/"flower-bloom-lock.json").write_text(json.dumps(lock, indent=2)+"\n", encoding="utf-8")
-    index = {"formatVersion":1,"game":"minecraft","versionId":"0.2.0","name":"Flower Bloom 1.21.11",
-             "summary":"Flower Launcher performance pack — compatible releases pinned by hash; no game files included.",
-             "files":[r["manifest_file"] for r in rows],"dependencies":{"minecraft":MC,"fabric-loader":LOADER}}
-    with zipfile.ZipFile(OUT/"Flower-Bloom-1.21.11.mrpack","w",zipfile.ZIP_DEFLATED) as z:
-        # Deterministic archive with only index, no third-party JARs.
-        info=zipfile.ZipInfo("modrinth.index.json",(2026,12,22,0,0,0))
-        info.compress_type=zipfile.ZIP_DEFLATED
-        z.writestr(info,json.dumps(index,indent=2)+"\n")
-    print("Created locked, importable mrpack.")
+    print("Updated verified lock. Run assemble_client_pack.py with the compiled Flower Client JAR to rebuild the import ZIP.")
 if __name__ == "__main__":
     main()

@@ -1,4 +1,4 @@
-# Flower Launcher • 0.2 development preview
+# Flower Launcher • 0.3 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -16,9 +16,32 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
 
-## Version 0.2: Bloom performance pack
+## Version 0.3: Flower Client and Bloom performance pack
 
-Use **New Bloom** on the toolbar to create a fresh, separate Fabric 1.21.11 instance. This opens the existing Prism-based import dialog with a bundled Modrinth pack manifest. The launcher downloads the pinned releases from Modrinth; existing instances are never modified. You can also import `launcher/resources/sakura/packs/Flower-Bloom-1.21.11.mrpack` directly into Prism Launcher today.
+**Flower Client is not Lunar Client and has no Lunar files or dependencies.** The previous .mrpack was a generic Modrinth pack archive; Windows may have associated that file extension with Lunar or another installed launcher. This version is delivered as an explicit instance import ZIP rather than a double-clickable modpack association.
+
+Use **New Flower Client** on the Flower Launcher toolbar to create a fresh, separate Fabric 1.21.11 instance. The native importer reads the bundled ZIP and downloads the pinned third-party releases from Modrinth. The ZIP also contains our own compiled Flower Client mod and original Sakura instance icon. Existing instances are never modified.
+
+While the standalone Windows executable is being built, you can test the client in Prism: select **Add Instance → Import**, then browse to `launcher/resources/sakura/packs/Flower-Client-1.21.11.zip`. Select the ZIP directly; do not double-click it and do not extract it before importing.
+
+### Original Flower Client module
+
+- A separately compiled Java 21 Fabric client-only mod, named **Flower Client** (mod ID `flower_client`).
+- Original 1024 × 256 Flower title artwork, CLIENT edition label, flower icon and splash text.
+- Flower Client window-title prefix, via exact Fabric intermediary 1.21.11 method mappings.
+- Optional local frame-statistics logging. Edit `config/flower-client.properties` inside the instance and set `benchmark.logFrameStats=true`, then restart. The module reports measured average FPS, p99 frame time and p99-equivalent FPS to the regular Minecraft log every five seconds. It resets on long gaps; no telemetry is uploaded. Benchmark logging is off by default. `branding.windowTitle=false` disables the custom window prefix.
+- Both mixin targets were checked against Yarn/intermediary mappings and the actual Minecraft 1.21.11 client class signatures. Java compilation, class-file format and independent timing tests passed; mixins and textures have not yet been tested in a live authenticated game session. Branding injectors are optional, so a missing injection does not deliberately hard-fail the game.
+- No combat automation, account bypass, custom Minecraft binaries, or third-party launcher is included.
+
+The client source is under `flower/client`. With Java 21 and Python available, rebuild it with:
+
+```bash
+python flower/client/build_client.py --output Flower-Client-0.3.0-1.21.11.jar
+python flower/pack/assemble_client_pack.py Flower-Client-0.3.0-1.21.11.jar
+python flower/tests/pack_test.py
+```
+
+The build script verifies the exact pinned ECJ, Fabric Loader and Mixin dependency hashes. The ZIP only embeds original Flower assets and our mod; the other mods remain external pinned downloads.
 
 The locked pack contains 7 performance-related mods and 2 dependency libraries:
 
@@ -34,7 +57,7 @@ The locked pack contains 7 performance-related mods and 2 dependency libraries:
 | Fabric API | 0.141.7+1.21.11 |
 | Cloth Config API | 21.11.169+fabric |
 
-The pack uses Fabric Loader 0.20.1. All nine versions are listed as stable releases for Fabric/Minecraft 1.21.11 by Modrinth. Their actual downloaded JAR bytes matched the reported sizes and SHA-1/SHA-512 hashes, and the required dependencies listed by Modrinth were resolved. Prism's metadata endpoints also returned Minecraft 1.21.11 (Java 21) and Fabric Loader 0.20.1 successfully. The pack contains only a manifest, not mod JARs or Minecraft files. Individual mod authors retain their respective licenses; links, license IDs and version IDs are in `flower-bloom-lock.json`.
+The pack uses Fabric Loader 0.20.1. All nine versions are listed as stable releases for Fabric/Minecraft 1.21.11 by Modrinth. Their actual downloaded JAR bytes matched the reported sizes and SHA-1/SHA-512 hashes, and the required dependencies listed by Modrinth were resolved. Prism's metadata endpoints also returned Minecraft 1.21.11 (Java 21) and Fabric Loader 0.20.1 successfully. The pack contains a manifest and the original Flower JAR/icon, but no third-party mod JARs or Minecraft files. Individual mod authors retain their respective licenses; links, license IDs and version IDs are in `flower-bloom-lock.json`.
 
 These checks do not prove that the client launches, that mods work in combination, or that the pack increases FPS on your hardware. ModernFix and Noisium were intentionally omitted because the queried Modrinth projects advertised no matching Fabric 1.21.11 release.
 
@@ -66,7 +89,7 @@ The source includes a separate Flower-specific Windows x64 CI workflow in `.gith
 
 1. Create your own GitHub fork of the upstream PrismLauncher repository (retain its license and notices).
 2. In the extracted source repository, add your fork as a new remote (replace YOUR-NAME with your username): `git remote add flower https://github.com/YOUR-NAME/PrismLauncher.git`.
-3. Push the Flower branch: `git push -u flower HEAD:flower-preview-0.2`. If Git rejects the shallow history, fetch the complete upstream history with `git fetch --unshallow origin` and try again. Never push to Prism's upstream repository.
+3. Push the Flower branch: `git push -u flower HEAD:flower-preview-0.3`. If Git rejects the shallow history, fetch the complete upstream history with `git fetch --unshallow origin` and try again. Never push to Prism's upstream repository.
 4. Enable Actions on your fork. The workflow runs on pushes to Flower preview branches; if needed, set the Flower branch as the default branch and use **Actions → Flower Launcher Windows x64 → Run workflow**.
 5. Once the workflow actually succeeds, download **FlowerLauncher-Windows-x64** under the run's Artifacts, unzip it, and run `flowerlauncher.exe`. A Microsoft Visual C++ x64 Redistributable may be needed on machines without the runtime. The artifact is unsigned and built without upstream API credentials; use a properly authorised registration through the settings for sign-in.
 6. When distributing binaries, also distribute matching corresponding source and license notices as required by GPL-3.0-only. A build identifier is saved as SOURCE-COMMIT.txt.
@@ -75,21 +98,23 @@ If the runner fails, provide its build log for diagnosis; no Windows binary is i
 
 ### Using the preview
 
-1. Create/import an instance. Select **New Bloom** to use the packaged performance configuration, or create your own Minecraft **1.21.11** Fabric instance. For existing Prism instances, export a ZIP from Prism and import it into Flower rather than sharing the same mutable root.
+1. Create/import an instance. Select **New Flower Client** to use the packaged performance configuration, or create your own Minecraft **1.21.11** Fabric instance. For existing Prism instances, export a ZIP from Prism and import it into Flower rather than sharing the same mutable root.
 2. Configure an authorised Microsoft account. The development build cannot sign in without a valid app registration. Do not bypass Minecraft entitlement checks.
 3. Select the instance and click **Bloom Engine**. Review and confirm the RAM and graphics profile.
 4. On a fresh instance, after the first game run, close the game and apply the profile again to tune existing graphics options.
 5. Use **Flower Effects** to configure petal density/speed. Change memory under Edit Instance → Settings / Java and graphics in game. To restore graphics, stop Minecraft, copy the generated options.txt.flower-*.bak over options.txt after retaining the desired current backup.
-6. The New Bloom workflow installs the curated mods into a new instance through the inherited importer; it does **not** inject or replace mods in existing instances. For existing instances use the Mods page.
+6. The New Flower Client workflow installs the curated mods into a new instance through the inherited importer; it does **not** inject or replace mods in existing instances. For existing instances use the Mods page.
 
 ## Local tests performed
+
+Flower Client Java 21 compilation completed, FrameStats independent tests passed, actual Minecraft client method signatures matched Yarn/intermediary mappings, and the final import ZIP was checked against the compiled JAR hash. The full Windows C++/Qt launcher remains uncompiled in this environment.
 
 ```bash
 g++ -std=c++20 -Wall -Wextra -Werror flower/tests/bloom_test.cpp -o bloom-test
 ./bloom-test
 ```
 
-Offline pack validation: `python flower/tests/pack_test.py`. To reproduce the network verification and regenerate the exact pack, run `python flower/pack/build_pack.py` (downloads temporary bytes to RAM and emits only the pinned manifest and lock).
+Offline pack validation: `python flower/tests/pack_test.py`. To reproduce the network verification and regenerate the exact pack, run `python flower/pack/build_pack.py` (downloads temporary bytes to RAM and refreshes only the pinned lock), then assemble the client pack again.
 
 Standalone tests passed for RAM budget safety over a range of total/free memory values and for the graphics settings transform, including preserving CRLF, unknown lines, no final newline and idempotence. Resource XML and archive contents were checked. This is not equivalent to building or testing Qt/Minecraft.
 

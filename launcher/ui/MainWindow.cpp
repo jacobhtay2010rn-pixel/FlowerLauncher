@@ -437,24 +437,24 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 (backup.isEmpty() ? QString() : tr("\nBackup: %1").arg(backup)) +
                 tr("\n\nMeasure FPS and frame times in game. For further tuning, install version-compatible performance mods in the Mods page."));
         });
-        auto newBloom = new QAction(QIcon(":/icons/sakura/scalable/new.svg"), tr("New Bloom"), this);
-        newBloom->setToolTip(tr("Import a fresh 1.21.11 Fabric performance instance with pinned compatible mods"));
+        auto newBloom = new QAction(QIcon(":/icons/sakura/scalable/new.svg"), tr("New Flower Client"), this);
+        newBloom->setToolTip(tr("Create a fresh Flower Client 1.21.11 instance with original branding and Bloom performance mods"));
         ui->mainToolBar->insertAction(ui->actionAccountsButton, newBloom);
         connect(newBloom, &QAction::triggered, this, [this] {
-            const auto answer = QMessageBox::question(this, tr("Create Flower Bloom instance"),
-                tr("Create a separate Fabric 1.21.11 instance with Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, More Culling and Dynamic FPS, plus required libraries?\n\n"
-                   "The launcher downloads the pinned mod files from Modrinth during import and checks their hashes. Existing instances and mods are not changed.\n\n"
+            const auto answer = QMessageBox::question(this, tr("Create Flower Client instance"),
+                tr("Create a separate Flower Client 1.21.11 instance with original Flower branding, Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, More Culling and Dynamic FPS, plus required libraries?\n\n"
+                   "Flower Client is included locally; the launcher downloads the pinned performance mods from Modrinth during import and checks their hashes. Existing instances and mods are not changed.\n\n"
                    "The pack has been checked for release metadata and file integrity; gameplay compatibility and FPS must still be tested."),
                 QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
             if (answer != QMessageBox::Yes) return;
             QTemporaryDir packDir;
             if (!packDir.isValid()) {
-                QMessageBox::warning(this, tr("Flower Bloom"), tr("Could not create a temporary import folder."));
+                QMessageBox::warning(this, tr("Flower Client"), tr("Could not create a temporary import folder."));
                 return;
             }
-            const auto path = packDir.filePath("Flower-Bloom-1.21.11.mrpack");
-            if (!QFile::copy(":/icons/sakura/packs/Flower-Bloom-1.21.11.mrpack", path)) {
-                QMessageBox::warning(this, tr("Flower Bloom"), tr("Could not extract the bundled pack."));
+            const auto path = packDir.filePath("Flower-Client-1.21.11.zip");
+            if (!QFile::copy(":/icons/sakura/packs/Flower-Client-1.21.11.zip", path)) {
+                QMessageBox::warning(this, tr("Flower Client"), tr("Could not extract the bundled pack."));
                 return;
             }
             // Native import dialog is modal; packDir stays alive for the entire import.

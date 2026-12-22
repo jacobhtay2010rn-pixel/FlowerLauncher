@@ -20,15 +20,26 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: amd64
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Set up Java 21 for Flower Client
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Compile and embed Flower Client
+        shell: pwsh
+        run: |
+          python flower/client/build_client.py --output flower-client-ci.jar
+          python flower/pack/assemble_client_pack.py flower-client-ci.jar
+          python flower/tests/pack_test.py
       - name: Set up build JDK
         uses: actions/setup-java@v6.3.0
         with:
           distribution: zulu
           java-version: '17'
-      - name: Set up Python
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: '3.15'
       - name: Install matching Qt
         uses: jurplel/install-qt-action@v4.5.0
         with:

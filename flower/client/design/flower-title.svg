@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="256" viewBox="0 0 1024 256">
+ <defs>
+  <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+   <stop offset="0" stop-color="#fff1f7"/><stop offset="1" stop-color="#e49bc8"/>
+  </linearGradient>
+  <g id="blossom">
+   <g fill="#eeb1d3" stroke="#fff0fa" stroke-width="1.5">
+    <ellipse cy="-15" rx="10" ry="14"/>
+    <ellipse cy="-15" rx="10" ry="14" transform="rotate(72)"/>
+    <ellipse cy="-15" rx="10" ry="14" transform="rotate(144)"/>
+    <ellipse cy="-15" rx="10" ry="14" transform="rotate(216)"/>
+    <ellipse cy="-15" rx="10" ry="14" transform="rotate(288)"/>
+   </g><circle r="6" fill="#ffe5b0"/>
+  </g>
+ </defs>
+ <text x="512" y="132" text-anchor="middle" font-family="Raleway" font-weight="700" font-size="116" letter-spacing="14" fill="#231423" stroke="#231423" stroke-width="7">FLOWER</text>
+ <text x="512" y="126" text-anchor="middle" font-family="Raleway" font-weight="700" font-size="116" letter-spacing="14" fill="url(#ink)">FLOWER</text>
+ <use href="#blossom" transform="translate(131 86) scale(1.25)"/>
+ <use href="#blossom" transform="translate(894 86) scale(1.25)"/>
+ <path d="M270 151H754" stroke="#e7a1c9" stroke-width="2" opacity=".8"/>
+</svg>

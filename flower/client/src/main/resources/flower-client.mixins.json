@@ -1,0 +1,7 @@
+{
+  "required": false,
+  "package": "io.flower.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["MinecraftClientMixin"],
+  "injectors": { "defaultRequire": 0 }
+}
