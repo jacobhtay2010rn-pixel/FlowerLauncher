@@ -63,3 +63,7 @@ discover_tests(
     TEST_ARGS "\\1"
 )
 ]]#
+
+# Flower engine logic also runs independently of Qt in development.
+add_executable(FlowerBloomTests ../flower/tests/bloom_test.cpp)
+add_test(NAME FlowerBloom COMMAND FlowerBloomTests)

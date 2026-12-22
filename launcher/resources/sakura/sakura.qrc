@@ -1,6 +1,7 @@
 <RCC>
   <qresource prefix="/icons/sakura">
     <file>index.theme</file>
+    <file>packs/Flower-Bloom-1.21.11.mrpack</file>
     <file>scalable/about.svg</file>
     <file>scalable/accounts.svg</file>
     <file>scalable/appearance.svg</file>

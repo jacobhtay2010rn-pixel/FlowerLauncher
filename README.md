@@ -1,4 +1,4 @@
-# Flower Launcher • 0.1 development preview
+# Flower Launcher • 0.2 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -15,6 +15,28 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Custom stylised cherry blossom tree drawn into the instance viewport, with configurable falling petals (0–36) and three movement speeds. Frames are capped at 20 updates per second. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
 - Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
+
+## Version 0.2: Bloom performance pack
+
+Use **New Bloom** on the toolbar to create a fresh, separate Fabric 1.21.11 instance. This opens the existing Prism-based import dialog with a bundled Modrinth pack manifest. The launcher downloads the pinned releases from Modrinth; existing instances are never modified. You can also import `launcher/resources/sakura/packs/Flower-Bloom-1.21.11.mrpack` directly into Prism Launcher today.
+
+The locked pack contains 7 performance-related mods and 2 dependency libraries:
+
+| Mod | Locked release |
+|---|---|
+| Sodium | mc1.21.11-0.8.15-fabric |
+| Lithium | mc1.21.11-0.21.4-fabric |
+| FerriteCore | 8.2.0-fabric |
+| ImmediatelyFast | 1.14.4+1.21.11-fabric |
+| Entity Culling | 1.12.3 |
+| More Culling | 1.6.2 |
+| Dynamic FPS | 3.11.6 |
+| Fabric API | 0.141.7+1.21.11 |
+| Cloth Config API | 21.11.169+fabric |
+
+The pack uses Fabric Loader 0.20.1. All nine versions are listed as stable releases for Fabric/Minecraft 1.21.11 by Modrinth. Their actual downloaded JAR bytes matched the reported sizes and SHA-1/SHA-512 hashes, and the required dependencies listed by Modrinth were resolved. Prism's metadata endpoints also returned Minecraft 1.21.11 (Java 21) and Fabric Loader 0.20.1 successfully. The pack contains only a manifest, not mod JARs or Minecraft files. Individual mod authors retain their respective licenses; links, license IDs and version IDs are in `flower-bloom-lock.json`.
+
+These checks do not prove that the client launches, that mods work in combination, or that the pack increases FPS on your hardware. ModernFix and Noisium were intentionally omitted because the queried Modrinth projects advertised no matching Fabric 1.21.11 release.
 
 ## Windows build (not yet verified)
 
@@ -36,16 +58,29 @@ cd FlowerLauncher
 
 If you have an approved Microsoft application registration for Flower Launcher, pass its public client ID with `-MicrosoftClientId`, otherwise leave blank for the branded development build. The fork requires its own properly registered redirect URI(s) for the inherited auth flow, including the appropriate loopback and/or Flower scheme; an app ID alone does not guarantee Minecraft authentication approval. Do not reuse Prism's application registration. The API defaults can also be changed through the launcher API settings. No client secret should be shipped in a desktop application.
 
-The script fetches the pinned submodules, builds and installs the app into `dist\FlowerLauncher`. Open `flowerlauncher.exe` there once the build succeeds. If you distribute a build, distribute the matching complete corresponding source under GPL-3.0-only and preserve notices. Do not publish an untested preview as a stable release.
+Add `-RunTests -Portable` for a portable package with CTest verification. The script fetches the pinned submodules, builds and installs the app into `dist\FlowerLauncher`. Open `flowerlauncher.exe` there once the build succeeds. If you distribute a build, distribute the matching complete corresponding source under GPL-3.0-only and preserve notices. Do not publish an untested preview as a stable release.
+
+### Build using GitHub Actions (no local compiler required)
+
+The source includes a separate Flower-specific Windows x64 CI workflow in `.github/workflows/flower-windows.yml`. It configures Qt, MSVC and Java, verifies the bundled manifest, compiles and runs tests, deploys a portable runtime, and checks that the installed binary exits successfully on `--version` before uploading a development artifact. It has not yet been executed; no GitHub repository or CI runner was authorised in the development environment.
+
+1. Create your own GitHub fork of the upstream PrismLauncher repository (retain its license and notices).
+2. In the extracted source repository, add your fork as a new remote (replace YOUR-NAME with your username): `git remote add flower https://github.com/YOUR-NAME/PrismLauncher.git`.
+3. Push the Flower branch: `git push -u flower HEAD:flower-preview-0.2`. If Git rejects the shallow history, fetch the complete upstream history with `git fetch --unshallow origin` and try again. Never push to Prism's upstream repository.
+4. Enable Actions on your fork. The workflow runs on pushes to Flower preview branches; if needed, set the Flower branch as the default branch and use **Actions → Flower Launcher Windows x64 → Run workflow**.
+5. Once the workflow actually succeeds, download **FlowerLauncher-Windows-x64** under the run's Artifacts, unzip it, and run `flowerlauncher.exe`. A Microsoft Visual C++ x64 Redistributable may be needed on machines without the runtime. The artifact is unsigned and built without upstream API credentials; use a properly authorised registration through the settings for sign-in.
+6. When distributing binaries, also distribute matching corresponding source and license notices as required by GPL-3.0-only. A build identifier is saved as SOURCE-COMMIT.txt.
+
+If the runner fails, provide its build log for diagnosis; no Windows binary is included in this source preview.
 
 ### Using the preview
 
-1. Create/import an instance. Select Minecraft **1.21.11** and Fabric. For existing Prism instances, export a ZIP from Prism and import it into Flower rather than sharing the same mutable root.
+1. Create/import an instance. Select **New Bloom** to use the packaged performance configuration, or create your own Minecraft **1.21.11** Fabric instance. For existing Prism instances, export a ZIP from Prism and import it into Flower rather than sharing the same mutable root.
 2. Configure an authorised Microsoft account. The development build cannot sign in without a valid app registration. Do not bypass Minecraft entitlement checks.
 3. Select the instance and click **Bloom Engine**. Review and confirm the RAM and graphics profile.
 4. On a fresh instance, after the first game run, close the game and apply the profile again to tune existing graphics options.
 5. Use **Flower Effects** to configure petal density/speed. Change memory under Edit Instance → Settings / Java and graphics in game. To restore graphics, stop Minecraft, copy the generated options.txt.flower-*.bak over options.txt after retaining the desired current backup.
-6. Use the existing Mods page to choose compatible versions of Sodium, Lithium, FerriteCore, ImmediatelyFast and Entity Culling if you wish. The preview does **not** automatically install these mods.
+6. The New Bloom workflow installs the curated mods into a new instance through the inherited importer; it does **not** inject or replace mods in existing instances. For existing instances use the Mods page.
 
 ## Local tests performed
 
@@ -54,13 +89,15 @@ g++ -std=c++20 -Wall -Wextra -Werror flower/tests/bloom_test.cpp -o bloom-test
 ./bloom-test
 ```
 
+Offline pack validation: `python flower/tests/pack_test.py`. To reproduce the network verification and regenerate the exact pack, run `python flower/pack/build_pack.py` (downloads temporary bytes to RAM and emits only the pinned manifest and lock).
+
 Standalone tests passed for RAM budget safety over a range of total/free memory values and for the graphics settings transform, including preserving CRLF, unknown lines, no final newline and idempotence. Resource XML and archive contents were checked. This is not equivalent to building or testing Qt/Minecraft.
 
 ## Roadmap
 
 - Build Windows x64, test fresh profile startup, instance import, Fabric 1.21.11, API registration, mod downloads and Minecraft launch.
 - Test Flower layout at different DPI and window sizes, visual accessibility and pause behaviour.
-- Add version-aware performance mod recommendations/installation with explicit review, Java-runtime selection checks, reversible preset history, more flower themes, and measured FPS / 1% low / frametime benchmarking via an optional Fabric companion mod.
+- Add dynamically refreshed version-aware mod recommendations for other game versions, Java-runtime selection checks, reversible preset history, more flower themes, and measured FPS / 1% low / frametime benchmarking via an optional Fabric companion mod.
 - Establish an independent release/update channel with signed builds.
 
 No FPS gains are claimed until A/B tests measure them on actual Minecraft hardware. The engine is first-stage configuration optimisation, not a rendering replacement.

@@ -1,0 +1,70 @@
+name: Flower Launcher Windows x64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "flower-preview-*"]
+    paths-ignore: ['**/*.md']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Checkout source and pinned dependencies
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Set up MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1.13.0
+        with:
+          arch: amd64
+      - name: Set up build JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: zulu
+          java-version: '17'
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Install matching Qt
+        uses: jurplel/install-qt-action@v4.5.0
+        with:
+          version: '6.11.2'
+          arch: win64_msvc2022_64
+          setup-python: false
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@16db45a70b5905ad596941b223469bc86a56901e
+          modules: qtimageformats qtnetworkauth
+          cache: true
+      - name: Validate bundled pack index
+        shell: pwsh
+        run: python flower/tests/pack_test.py
+      - name: Configure, compile, test and deploy Windows runtime
+        shell: pwsh
+        run: |
+          .\build-windows.ps1 -QtRoot "$env:QT_ROOT_DIR" -RunTests -Portable
+      - name: Verify installed binary can start and exit
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist/FlowerLauncher/flowerlauncher.exe").Path
+          $p = Start-Process -FilePath $exe -ArgumentList "--version" -PassThru
+          if (-not $p.WaitForExit(30000)) {
+            $p.Kill()
+            throw "Launcher did not exit after --version."
+          }
+          if ($p.ExitCode -ne 0) { throw "Launcher exited with $($p.ExitCode)." }
+      - name: Upload unsigned portable launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlowerLauncher-Windows-x64
+          path: dist/FlowerLauncher/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save build information
+        shell: pwsh
+        if: always()
+        run: |
+          "Source: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "This is an unsigned development build; Microsoft account sign-in is not configured. No game launch/FPS claims follow from a successful build." >> $env:GITHUB_STEP_SUMMARY
