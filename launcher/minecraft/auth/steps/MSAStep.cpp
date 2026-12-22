@@ -118,6 +118,9 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
 
     {
         auto replyHandler = new LoggingOAuthHttpServerReplyHandler(this);
+        if (BuildConfig.LOGIN_CALLBACK_URL.isEmpty()) {
+            replyHandler->setCallbackText("Flower Launcher sign-in complete. You may close this browser tab.");
+        } else {
         replyHandler->setCallbackText(QString(R"XXX(
     <noscript>
       <meta http-equiv="Refresh" content="0; URL=%1" />
@@ -128,6 +131,7 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
     </script>
     )XXX")
                                           .arg(BuildConfig.LOGIN_CALLBACK_URL));
+        }
         m_oauth2.setReplyHandler(replyHandler);
     } else {
         m_oauth2.setReplyHandler(new CustomOAuthOobReplyHandler(this));

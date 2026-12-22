@@ -60,6 +60,13 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QSaveFile>
+#include <QFile>
+#include <QDateTime>
+#include <QMap>
+#include "HardwareInfo.h"
+#include "flower/BloomProfile.h"
+#include "settings/SettingsObject.h"
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMainWindow>
@@ -162,7 +169,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, &MainWindow::updateInstanceToolBarOrientation);
 
         // FIXME: why doesn't this work when done in the UI file?
-        ui->instanceToolBar->setMinimumWidth(120);
+        ui->instanceToolBar->setMinimumWidth(156);
 
         // if you try to add a widget to a toolbar in a .ui file
         // qt designer will delete it when you save the file >:(
@@ -340,8 +347,115 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
+        ui->horizontalLayout->setContentsMargins(8, 8, 8, 8);
         ui->horizontalLayout->addWidget(view);
     }
+    // Flower-specific controls, without replacing Prism's native instance/account operations.
+    {
+        auto bloom = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Bloom Engine"), this);
+        bloom->setToolTip(tr("Tune the selected Fabric 1.21.11 instance"));
+        ui->mainToolBar->insertAction(ui->actionAccountsButton, bloom);
+        connect(bloom, &QAction::triggered, this, [this] {
+            auto inst = m_selectedInstance;
+            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) {
+                QMessageBox::information(this, tr("Bloom Engine"), tr("Select a ready instance, stop Minecraft and close its edit window first."));
+                return;
+            }
+            const auto id = inst->id();
+            auto profile = inst->getPackProfile();
+            if (!profile || profile->getComponentVersion("net.minecraft") != "1.21.11" ||
+                profile->getComponentVersion("net.fabricmc.fabric-loader").isEmpty()) {
+                QMessageBox::information(this, tr("Bloom Engine"), tr("This first release supports Fabric 1.21.11 only. Other instances can still use the native settings."));
+                return;
+            }
+            const auto total = HardwareInfo::totalRamMiB();
+            const auto available = HardwareInfo::availableRamMiB();
+            const QStringList modes{tr("Competitive PvP"), tr("Maximum FPS"), tr("Balanced")};
+            bool ok = false;
+            auto mode = QInputDialog::getItem(this, tr("Bloom Engine"),
+                tr("Choose a profile (RAM: %1 MiB total / %2 MiB available).\nThese settings are not benchmarked FPS guarantees.")
+                    .arg(total).arg(available), modes, 0, false, &ok);
+            if (!ok) return;
+            const auto config = Bloom::recommend(mode == modes[0] ? Bloom::Mode::Competitive :
+                mode == modes[1] ? Bloom::Mode::MaximumFps : Bloom::Mode::Balanced, total, available);
+            if (!config.valid()) {
+                QMessageBox::warning(this, tr("Bloom Engine"), tr("Not enough available system memory for a safe preset. Close other applications or adjust memory manually."));
+                return;
+            }
+            inst = APPLICATION->instances()->getInstanceById(id);
+            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) return;
+            const QString optionPath = inst->gameRoot() + "/options.txt";
+            const bool hasOptions = QFile::exists(optionPath);
+            const auto prompt = tr("Apply %1 to %2?\n\nHeap: %3–%4 MiB\nRender distance: %5 chunks\nSimulation distance: %6 chunks\nParticles: %7 (0 all, 1 decreased, 2 minimal)\nEntity distance: %8%\n\n%9\nNo mods, JVM flags or system settings will be changed.")
+                .arg(mode, inst->name()).arg(config.minMiB).arg(config.maxMiB).arg(config.renderDistance)
+                .arg(config.simulationDistance).arg(config.particles).arg(qRound(config.entityScale*100))
+                .arg(hasOptions ? tr("Existing options.txt will be backed up. Only recognised existing keys are edited.") :
+                    tr("No options.txt yet: only memory will be set. Launch the game once before applying graphics settings."));
+            if (QMessageBox::question(this, tr("Apply Bloom profile"), prompt) != QMessageBox::Yes) return;
+            inst = APPLICATION->instances()->getInstanceById(id);
+            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) return;
+            if (!Bloom::recommend(Bloom::Mode::Balanced, HardwareInfo::totalRamMiB(),
+                    HardwareInfo::availableRamMiB()).valid() || config.maxMiB + 1536 > HardwareInfo::availableRamMiB()) {
+                QMessageBox::warning(this, tr("Bloom Engine"), tr("Available memory decreased. Reopen Bloom to recalculate."));
+                return;
+            }
+            QString backup;
+            int changedKeys = 0;
+            if (hasOptions) {
+                QFile file(optionPath);
+                if (!file.open(QIODevice::ReadOnly) || file.size() > 4*1024*1024) {
+                    QMessageBox::warning(this, tr("Bloom Engine"), tr("Could not safely read options.txt. No changes made."));
+                    return;
+                }
+                auto original = file.readAll();
+                if (file.error() != QFileDevice::NoError) return;
+                file.close();
+                const auto rewritten = Bloom::rewriteOptions(std::string_view(original.constData(), original.size()), config);
+                changedKeys = rewritten.changed;
+                if (changedKeys) {
+                    backup = optionPath + ".flower-" + QDateTime::currentDateTimeUtc().toString("yyyyMMdd-hhmmsszzz") + ".bak";
+                    if (!QFile::copy(optionPath, backup)) {
+                        QMessageBox::warning(this, tr("Bloom Engine"), tr("Could not create backup. No changes made."));
+                        return;
+                    }
+                    QSaveFile output(optionPath);
+                    const QByteArray data(rewritten.bytes.data(), static_cast<qsizetype>(rewritten.bytes.size()));
+                    if (!output.open(QIODevice::WriteOnly) || output.write(data) != data.size() || !output.commit()) {
+                        QMessageBox::warning(this, tr("Bloom Engine"), tr("Could not save graphics settings. Original backup retained."));
+                        return;
+                    }
+                }
+            }
+            auto settings = inst->settings();
+            const bool saved = settings->set("OverrideMemory", true) &&
+                settings->set("MinMemAlloc", config.minMiB) && settings->set("MaxMemAlloc", config.maxMiB);
+            QMessageBox::information(this, tr("Bloom Engine"),
+                (saved ? tr("Memory profile applied. Change it any time in Edit Instance → Settings.") :
+                    tr("Memory settings could not be fully applied. Check Edit Instance → Settings.")) +
+                tr("\nGraphics keys changed: %1").arg(changedKeys) +
+                (backup.isEmpty() ? QString() : tr("\nBackup: %1").arg(backup)) +
+                tr("\n\nMeasure FPS and frame times in game. For further tuning, install version-compatible performance mods in the Mods page."));
+        });
+        auto petals = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Flower Effects"), this);
+        ui->mainToolBar->insertAction(ui->actionAccountsButton, petals);
+        connect(petals, &QAction::triggered, this, [this] {
+            bool ok = false;
+            auto* settings = APPLICATION->settings();
+            const int density = QInputDialog::getInt(this, tr("Flower Effects"),
+                tr("Petal count (0 disables animation)"), settings->get("FlowerPetalDensity").toInt(), 0, 36, 1, &ok);
+            if (!ok) return;
+            settings->set("FlowerPetalDensity", density);
+            if (density > 0) {
+                const int speed = QInputDialog::getInt(this, tr("Flower Effects"), tr("Petal speed (1 gentle, 3 fast)"),
+                    settings->get("FlowerPetalSpeed").toInt(), 1, 3, 1, &ok);
+                if (ok) settings->set("FlowerPetalSpeed", speed);
+            }
+            view->refreshFlowerAnimation();
+        });
+        if (auto button = ui->instanceToolBar->widgetForAction(ui->actionLaunchInstance))
+            button->setObjectName("flowerLaunch");
+    }
+
     // The cat background
     {
         // set the cat action priority here so you can still see the action in qt designer
@@ -415,8 +529,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     // load the news
     {
-        m_newsChecker->reloadNews();
-        updateNewsLabel();
+        if (!BuildConfig.NEWS_RSS_URL.isEmpty()) {
+            m_newsChecker->reloadNews();
+            updateNewsLabel();
+        } else {
+            newsLabel->setText(tr("Flower Launcher • Independent Prism fork"));
+            newsLabel->setEnabled(false);
+            ui->actionMoreNews->setVisible(false);
+        }
     }
 
     if (APPLICATION->updaterEnabled()) {

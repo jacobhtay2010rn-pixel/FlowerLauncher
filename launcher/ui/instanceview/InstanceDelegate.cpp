@@ -71,6 +71,16 @@ ListViewDelegate::ListViewDelegate(QObject* parent) : QStyledItemDelegate(parent
 
 void drawSelectionRect(QPainter* painter, const QStyleOptionViewItem& option, const QRect& rect)
 {
+    if (option.palette.color(QPalette::Base) == QColor("#0c090f")) {
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        const bool selected = option.state & QStyle::State_Selected;
+        painter->setBrush(QColor(selected ? "#713958" : "#211722"));
+        painter->setPen(QPen(QColor(selected ? "#efaad0" : "#473145"), 1));
+        painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 8, 8);
+        painter->restore();
+        return;
+    }
     if ((option.state & QStyle::State_Selected))
         painter->fillRect(rect, option.palette.brush(QPalette::Highlight));
     else {

@@ -44,9 +44,14 @@
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
+#include <QBrush>
+#include "minecraft/MinecraftInstance.h"
+#include "settings/SettingsObject.h"
 #include <QPersistentModelIndex>
 #include <QScrollBar>
 #include <QtMath>
+#include <cmath>
 
 #include "VisualGroup.h"
 #include "ui/themes/CatPainter.h"
@@ -62,6 +67,18 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
     setAcceptDrops(true);
     setAutoScroll(true);
     setPaintCat(APPLICATION->settings()->get("TheCat").toBool());
+    m_flowerTimer.setInterval(50);
+    connect(&m_flowerTimer, &QTimer::timeout, this, [this] {
+        if (!isVisible() || !isActiveWindow() || APPLICATION->settings()->get("ApplicationTheme").toString() != "sakura")
+            return;
+        auto* instances = APPLICATION->instances();
+        for (int i = 0; i < instances->count(); ++i)
+            if (instances->at(i)->isRunning()) return;
+        m_flowerFrame = (m_flowerFrame + 1) % 100000;
+        viewport()->update();
+    });
+    connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) { refreshFlowerAnimation(); });
+    refreshFlowerAnimation();
     connect(verticalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
 }
@@ -442,11 +459,81 @@ void InstanceView::setPaintCat(bool visible)
     }
 }
 
+void InstanceView::refreshFlowerAnimation()
+{
+    const int density = APPLICATION->settings()->get("FlowerPetalDensity").toInt();
+    if (density > 0 && qApp->applicationState() == Qt::ApplicationActive)
+        m_flowerTimer.start();
+    else
+        m_flowerTimer.stop();
+    viewport()->update();
+}
+
+void InstanceView::paintFlower(QPainter& painter)
+{
+    const QSize size = viewport()->size();
+    if (size.isEmpty()) return;
+    if (m_flowerBackdrop.size() != size) {
+        m_flowerBackdrop = QPixmap(size);
+        m_flowerBackdrop.fill(QColor("#0d0910"));
+        QPainter p(&m_flowerBackdrop);
+        p.setRenderHint(QPainter::Antialiasing);
+        const qreal w = size.width(), h = size.height();
+        QRadialGradient glow(QPointF(w*.84,h*.72), qMax(w,h)*.60);
+        glow.setColorAt(0,QColor("#392038")); glow.setColorAt(1,QColor("#0d0910"));
+        p.fillRect(m_flowerBackdrop.rect(), QBrush(glow));
+        p.translate(w*.80,h*.85);
+        const qreal scale = qMin(w,h)/420.0;
+        p.scale(scale, scale);
+        auto branch = [&](QPointF end, QPointF c1, QPointF c2, qreal weight) {
+            QPainterPath path; path.moveTo(0,0); path.cubicTo(c1,c2,end);
+            p.setPen(QPen(QColor("#614052"),weight,Qt::SolidLine,Qt::RoundCap));
+            p.drawPath(path);
+        };
+        branch({-45,-270},{-20,-100},{40,-200},14);
+        branch({-150,-185},{20,-90},{-95,-150},8);
+        branch({125,-210},{15,-90},{115,-130},8);
+        branch({-105,-105},{-30,-40},{-70,-110},6);
+        const QPointF clusters[] = {{-45,-270},{-85,-245},{0,-226},{-150,-185},{-110,-170},{125,-210},{90,-165},{-105,-105},{45,-195}};
+        p.setPen(Qt::NoPen);
+        for (int c=0;c<9;++c) {
+            for (int k=0;k<24;++k) {
+                qreal a=k*2.39996, r=7+((k*17+c*13)%43);
+                QPointF center=clusters[c]+QPointF(qCos(a)*r,qSin(a)*r*.65);
+                p.setBrush(QColor(k%3==0 ? "#a95d89" : k%3==1 ? "#794564" : "#d38fb4"));
+                for (int petal=0;petal<5;++petal) {
+                    qreal theta=petal*1.256637;
+                    p.drawEllipse(center+QPointF(qCos(theta)*3,qSin(theta)*3),3.7,3.7);
+                }
+                p.setBrush(QColor("#edbcbe")); p.drawEllipse(center,1.5,1.5);
+            }
+        }
+    }
+    painter.drawPixmap(0,0,m_flowerBackdrop);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    const int density = qBound(0, APPLICATION->settings()->get("FlowerPetalDensity").toInt(), 36);
+    const int speed = qBound(1, APPLICATION->settings()->get("FlowerPetalSpeed").toInt(), 3);
+    for (int i=0; i<density; ++i) {
+        const qreal t = m_flowerFrame * speed;
+        const qreal x = std::fmod(i*71.0 + t*.35 + 12*qSin(t*.015+i)+size.width(),size.width());
+        const qreal y = std::fmod(i*79.0 + t*(.55+(i%4)*.17),size.height());
+        painter.save(); painter.translate(x,y); painter.rotate(i*37+t*.8);
+        painter.setBrush(QColor(241,157,196,85+(i%4)*25));
+        painter.drawEllipse(QRectF(-3,-6,6,12));
+        painter.restore();
+    }
+    painter.restore();
+}
+
 void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
 {
     executeDelayedItemsLayout();
 
     QPainter painter(this->viewport());
+
+    if (APPLICATION->settings()->get("ApplicationTheme").toString() == "sakura" && !m_cat) paintFlower(painter);
 
     if (m_cat) {
         m_cat->paint(&painter, this->viewport()->rect());
@@ -470,8 +557,8 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         auto innerBounds = bounds;
         innerBounds.adjust(10, 10, -10, -10);
 
-        QColor background = QApplication::palette().color(QPalette::WindowText);
-        QColor foreground = QApplication::palette().color(QPalette::Base);
+        QColor background = QApplication::palette().color(QPalette::Base);
+        QColor foreground = QApplication::palette().color(QPalette::WindowText);
         foreground.setAlpha(190);
         painter.setFont(font);
         auto fontMetrics = painter.fontMetrics();

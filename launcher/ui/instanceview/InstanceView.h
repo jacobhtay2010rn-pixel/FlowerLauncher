@@ -39,6 +39,8 @@
 #include <QLineEdit>
 #include <QListView>
 #include <QScrollBar>
+#include <QTimer>
+#include <QPixmap>
 #include <functional>
 #include "VisualGroup.h"
 #include "ui/themes/CatPainter.h"
@@ -79,6 +81,7 @@ class InstanceView : public QAbstractItemView {
 
     int spacing() const { return m_spacing; };
     void setPaintCat(bool visible);
+    void refreshFlowerAnimation();
 
    public slots:
     virtual void updateGeometries() override;
@@ -130,6 +133,10 @@ class InstanceView : public QAbstractItemView {
     int m_currentCursorColumn = -1;
     mutable QCache<int, QRect> m_geometryCache;
     CatPainter* m_cat = nullptr;
+    QTimer m_flowerTimer;
+    int m_flowerFrame = 0;
+    QPixmap m_flowerBackdrop;
+    void paintFlower(QPainter& painter);
 
     // point where the currently active mouse action started in geometry coordinates
     QPoint m_pressedPosition;

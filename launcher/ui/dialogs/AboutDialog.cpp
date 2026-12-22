@@ -91,6 +91,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent), ui(new Ui::AboutDia
 
     ui->icon->setPixmap(APPLICATION->logo().pixmap(64));
     ui->title->setText(launcherName);
+    ui->title->setToolTip(tr("Independent fork of Prism Launcher. Not affiliated with or endorsed by Prism Launcher."));
 
     ui->versionLabel->setText(BuildConfig.printableVersionString());
 
@@ -117,7 +118,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent), ui(new Ui::AboutDia
     QString urlText("<html><head/><body><p><a href=\"%1\">%1</a></p></body></html>");
     ui->urlLabel->setText(urlText.arg(BuildConfig.LAUNCHER_GIT));
 
-    ui->copyLabel->setText(BuildConfig.LAUNCHER_COPYRIGHT);
+    ui->copyLabel->setText(tr("Independent fork of Prism Launcher; not affiliated or endorsed.") + "\n" + BuildConfig.LAUNCHER_COPYRIGHT);
 
     connect(ui->closeButton, &QPushButton::clicked, this, &AboutDialog::close);
 

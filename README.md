@@ -1,116 +1,66 @@
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="/program_info/org.prismlauncher.PrismLauncher.logo-darkmode.svg">
-  <source media="(prefers-color-scheme: light)" srcset="/program_info/org.prismlauncher.PrismLauncher.logo.svg">
-  <img alt="Prism Launcher" src="/program_info/org.prismlauncher.PrismLauncher.logo.svg" width="40%">
-</picture>
-</p>
+# Flower Launcher • 0.1 development preview
 
-<p align="center">
-  Prism Launcher is a custom launcher for Minecraft that allows you to easily manage multiple installations of Minecraft at once.<br />
-  <br />This is a <b>fork</b> of the MultiMC Launcher and is <b>not</b> endorsed by it.
-</p>
+Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
-## Installation
+Upstream source: https://github.com/PrismLauncher/PrismLauncher
+Pinned upstream revision: `40dc36e340238f6966c5f343d2ecd05712079fbc`.
+The original notices and GPL-3.0-only license remain in this source tree; see LICENSE, COPYING.md and UPSTREAM-README.md.
+Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Flower-specific files is available under CC BY-SA 4.0, consistent with upstream asset licensing. Recoloured Material assets retain upstream licensing; see launcher/resources/sakura/ATTRIBUTION.md.
 
-- All downloads and instructions for Prism Launcher can be found on our [Website](https://prismlauncher.org/download).
-- Last build status can be found in the [GitHub Actions](https://github.com/PrismLauncher/PrismLauncher/actions) tab (this also includes the pull requests status).
+## What's implemented in this prototype
 
-<p align="center">
-<a href="https://repology.org/project/prismlauncher/versions">
-    <img src="https://repology.org/badge/vertical-allrepos/prismlauncher.svg?columns=3" alt="Packaging status">
-</a>
-</p>
+- Native Prism-based C++/Qt launcher, retaining its instance grid and controls, game metadata, Java management, import/export and native mod management architecture.
+- Separate application name, binary name (`flowerlauncher.exe` on Windows), application identifier and normal data directory. Use the Flower root; do not point both launchers at the same writable directory.
+- Sakura palette, dark glass-inspired controls, original blossom app icon and Sakura icon theme. Existing icons remain available as fallbacks.
+- Custom stylised cherry blossom tree drawn into the instance viewport, with configurable falling petals (0–36) and three movement speeds. Frames are capped at 20 updates per second. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
+- Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
+- All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
 
-### Development Builds
+## Windows build (not yet verified)
 
-Please understand that these builds are not intended for most users. There may be bugs, and other instabilities. You have been warned.
+This ZIP is **source**, not a Windows installer or executable. The development environment used to produce it has a Linux C++ compiler but lacks the Qt development kit, CMake and Windows compiler. The full application and Minecraft login/launch have not been built or tested.
 
-There are development builds available through:
+### Prerequisites
 
-- [GitHub Actions](https://github.com/PrismLauncher/PrismLauncher/actions) (includes builds from pull requests opened by contributors)
-- [nightly.link](https://prismlauncher.org/nightly) (this will always point only to the latest version of develop)
+- Windows 10/11 x64, Visual Studio 2022 Build Tools (Desktop development with C++), a recent MSVC compiler supporting C++23.
+- Git, CMake 3.28+, Ninja, JDK 17 for building the inherited launcher Java tools.
+- Qt 6.8+ for MSVC x64 (Qt 6.11.2 is the version targeted by the pinned upstream CI), with Qt Network Authorization, SVG and Image Formats components. Use the matching MSVC Qt build.
+- Network access for submodules and vcpkg dependencies. Java for the game itself is separate; select the runtime required by Minecraft metadata through the launcher's Java manager.
 
-These have debug information in the binaries, so their file sizes are relatively larger.
+Extract the entire ZIP, keeping its hidden `.git` directory. Open the **x64 Native Tools Command Prompt for VS 2022**, start PowerShell from it, and run:
 
-Prebuilt Development builds are provided for **Linux**, **Windows** and **macOS**.
+```powershell
+cd FlowerLauncher
+.\build-windows.ps1 -QtRoot "C:\Qt\6.11.2\msvc2022_64"
+```
 
-On Linux, we also offer our own [Flatpak nightly repository](https://github.com/PrismLauncher/flatpak). Most software centers are able to install it by opening [this link](https://flatpak.prismlauncher.org/prismlauncher-nightly.flatpakref).
+If you have an approved Microsoft application registration for Flower Launcher, pass its public client ID with `-MicrosoftClientId`, otherwise leave blank for the branded development build. The fork requires its own properly registered redirect URI(s) for the inherited auth flow, including the appropriate loopback and/or Flower scheme; an app ID alone does not guarantee Minecraft authentication approval. Do not reuse Prism's application registration. The API defaults can also be changed through the launcher API settings. No client secret should be shipped in a desktop application.
 
-## Community & Support
+The script fetches the pinned submodules, builds and installs the app into `dist\FlowerLauncher`. Open `flowerlauncher.exe` there once the build succeeds. If you distribute a build, distribute the matching complete corresponding source under GPL-3.0-only and preserve notices. Do not publish an untested preview as a stable release.
 
-Feel free to create a GitHub issue if you find a bug or want to suggest a new feature. We have multiple community spaces where other community members can help you:
+### Using the preview
 
-- **Our Discord server:**
+1. Create/import an instance. Select Minecraft **1.21.11** and Fabric. For existing Prism instances, export a ZIP from Prism and import it into Flower rather than sharing the same mutable root.
+2. Configure an authorised Microsoft account. The development build cannot sign in without a valid app registration. Do not bypass Minecraft entitlement checks.
+3. Select the instance and click **Bloom Engine**. Review and confirm the RAM and graphics profile.
+4. On a fresh instance, after the first game run, close the game and apply the profile again to tune existing graphics options.
+5. Use **Flower Effects** to configure petal density/speed. Change memory under Edit Instance → Settings / Java and graphics in game. To restore graphics, stop Minecraft, copy the generated options.txt.flower-*.bak over options.txt after retaining the desired current backup.
+6. Use the existing Mods page to choose compatible versions of Sodium, Lithium, FerriteCore, ImmediatelyFast and Entity Culling if you wish. The preview does **not** automatically install these mods.
 
-[![Prism Launcher Discord server](https://discordapp.com/api/guilds/1031648380885147709/widget.png?style=banner3)](https://prismlauncher.org/discord)
+## Local tests performed
 
-- **Our Matrix space:**
+```bash
+g++ -std=c++20 -Wall -Wextra -Werror flower/tests/bloom_test.cpp -o bloom-test
+./bloom-test
+```
 
-[![Prism Launcher Space](https://img.shields.io/matrix/prismlauncher:matrix.org?style=for-the-badge&label=Matrix%20Space&logo=matrix&color=purple)](https://prismlauncher.org/matrix)
+Standalone tests passed for RAM budget safety over a range of total/free memory values and for the graphics settings transform, including preserving CRLF, unknown lines, no final newline and idempotence. Resource XML and archive contents were checked. This is not equivalent to building or testing Qt/Minecraft.
 
-- **Our Subreddit:**
+## Roadmap
 
-[![r/PrismLauncher](https://img.shields.io/reddit/subreddit-subscribers/prismlauncher?style=for-the-badge&logo=reddit)](https://prismlauncher.org/reddit)
+- Build Windows x64, test fresh profile startup, instance import, Fabric 1.21.11, API registration, mod downloads and Minecraft launch.
+- Test Flower layout at different DPI and window sizes, visual accessibility and pause behaviour.
+- Add version-aware performance mod recommendations/installation with explicit review, Java-runtime selection checks, reversible preset history, more flower themes, and measured FPS / 1% low / frametime benchmarking via an optional Fabric companion mod.
+- Establish an independent release/update channel with signed builds.
 
-## Translations
-
-The translation effort for Prism Launcher is hosted on [Weblate](https://hosted.weblate.org/projects/prismlauncher/launcher/) and information about translating Prism Launcher is available at <https://github.com/PrismLauncher/Translations>.
-
-## Building
-
-If you want to build Prism Launcher yourself, check the [build instructions](https://prismlauncher.org/wiki/development/build-instructions).
-
-## Sponsors & Partners
-
-We thank all the wonderful backers over at Open Collective! Support Prism Launcher by [becoming a backer](https://opencollective.com/prismlauncher).
-
-[![OpenCollective Backers](https://opencollective.com/prismlauncher/backers.svg?width=890&limit=1000)](https://opencollective.com/prismlauncher#backers)
-
-Thanks to JetBrains for providing us a few licenses for all their products, as part of their [Open Source program](https://www.jetbrains.com/opensource/).
-
-<a href="https://jb.gg/OpenSource">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://www.jetbrains.com/company/brand/img/logo_jb_dos_4.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg">
-  <img alt="JetBrains logo" src="https://resources.jetbrains.com/storage/products/company/brand/logos/jetbrains.svg" width="40%">
-</picture>
-</a>
-
-Thanks to Weblate for hosting our translation efforts.
-
-<a href="https://hosted.weblate.org/engage/prismlauncher/">
-<img src="https://hosted.weblate.org/widgets/prismlauncher/-/open-graph.png" alt="Translation status" width="300" />
-</a>
-
-Thanks to Netlify for providing us their excellent web services, as part of their [Open Source program](https://www.netlify.com/open-source/).
-
-<a href="https://www.netlify.com"> <img src="https://www.netlify.com/v3/img/components/netlify-color-accent.svg" alt="Deploys by Netlify" /> </a>
-
-Thanks to the awesome people over at [MacStadium](https://www.macstadium.com/), for providing M1-Macs for development purposes!
-
-<a href="https://www.macstadium.com"><img src="https://uploads-ssl.webflow.com/5ac3c046c82724970fc60918/5c019d917bba312af7553b49_MacStadium-developerlogo.png" alt="Powered by MacStadium" width="300"></a>
-
-## Forking/Redistributing/Custom builds policy
-
-You are free to fork, redistribute and provide custom builds as long as you follow the terms of the [license](LICENSE) (this is a legal responsibility), and if you made code changes rather than just packaging a custom build, please do the following as a basic courtesy:
-
-- Make it clear that your fork is not Prism Launcher and is not endorsed by or affiliated with the Prism Launcher project (<https://prismlauncher.org>).
-- Go through [CMakeLists.txt](CMakeLists.txt) and change Prism Launcher's API keys to your own or set them to empty strings (`""`) to disable them (this way the program will still compile but the functionality requiring those keys will be disabled).
-
-If you have any questions or want any clarification on the above conditions please make an issue and ask us.
-
-If you are just building Prism Launcher for your distribution, please make sure to set the `Launcher_BUILD_PLATFORM` to a slug representing your distribution. Examples are `archlinux`, `fedora` and `nixpkgs`.
-
-Note that if you build this software without removing the provided API keys in [CMakeLists.txt](CMakeLists.txt) you are accepting the following terms and conditions:
-
-- [Microsoft Identity Platform Terms of Use](https://docs.microsoft.com/en-us/legal/microsoft-identity-platform/terms-of-use)
-- [CurseForge 3rd Party API Terms and Conditions](https://support.curseforge.com/en/support/solutions/articles/9000207405-curse-forge-3rd-party-api-terms-and-conditions)
-
-If you do not agree with these terms and conditions, then remove the associated API keys from the [CMakeLists.txt](CMakeLists.txt) file by setting them to an empty string (`""`).
-
-## License [![https://github.com/PrismLauncher/PrismLauncher/blob/develop/LICENSE](https://img.shields.io/github/license/PrismLauncher/PrismLauncher?label=License&logo=gnu&color=C4282D)](LICENSE)
-
-All launcher code is available under the GPL-3.0-only license.
-
-The logo and related assets are under the CC BY-SA 4.0 license.
+No FPS gains are claimed until A/B tests measure them on actual Minecraft hardware. The engine is first-stage configuration optimisation, not a rendering replacement.
