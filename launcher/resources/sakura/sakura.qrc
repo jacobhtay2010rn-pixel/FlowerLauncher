@@ -2,6 +2,7 @@
   <qresource prefix="/icons/sakura">
     <file>index.theme</file>
     <file>artwork/midnight-blossom.jpg</file>
+    <file>artwork/sakura-petal.png</file>
     <file>packs/Flower-Client-1.21.11.zip</file>
     <file>scalable/about.svg</file>
     <file>scalable/accounts.svg</file>

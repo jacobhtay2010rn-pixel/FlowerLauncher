@@ -134,8 +134,9 @@ class InstanceView : public QAbstractItemView {
     mutable QCache<int, QRect> m_geometryCache;
     CatPainter* m_cat = nullptr;
     QTimer m_flowerTimer;
-    int m_flowerFrame = 0;
+    qreal m_flowerTime = 0.0;
     QPixmap m_flowerBackdrop;
+    QPixmap m_flowerPetal;
     void paintFlower(QPainter& painter);
 
     // point where the currently active mouse action started in geometry coordinates

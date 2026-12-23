@@ -1,4 +1,4 @@
-# Flower Launcher • 0.4 development preview
+# Flower Launcher • 0.4.1 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -12,7 +12,7 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Native Prism-based C++/Qt launcher, retaining its instance grid and controls, game metadata, Java management, import/export and native mod management architecture.
 - Separate application name, binary name (`flowerlauncher.exe` on Windows), application identifier and normal data directory. Use the Flower root; do not point both launchers at the same writable directory.
 - Sakura palette, dark glass-inspired controls, original blossom app icon and Sakura icon theme. Existing icons remain available as fallbacks.
-- Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable falling petals (0–36) and three movement speeds. Frames are capped at 20 updates per second. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
+- Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable falling petals (0–36) and three movement speeds. Animation targets approximately 30 updates per second with cached artwork and petal sprites. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
 - Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
 
