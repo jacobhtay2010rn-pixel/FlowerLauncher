@@ -1,4 +1,4 @@
-# Flower Launcher • 0.3 development preview
+# Flower Launcher • 0.4 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -12,17 +12,21 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Native Prism-based C++/Qt launcher, retaining its instance grid and controls, game metadata, Java management, import/export and native mod management architecture.
 - Separate application name, binary name (`flowerlauncher.exe` on Windows), application identifier and normal data directory. Use the Flower root; do not point both launchers at the same writable directory.
 - Sakura palette, dark glass-inspired controls, original blossom app icon and Sakura icon theme. Existing icons remain available as fallbacks.
-- Custom stylised cherry blossom tree drawn into the instance viewport, with configurable falling petals (0–36) and three movement speeds. Frames are capped at 20 updates per second. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
+- Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable falling petals (0–36) and three movement speeds. Frames are capped at 20 updates per second. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
 - Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
+
+## Version 0.4: Midnight Blossom
+
+The 0.4 preview redesigns the home screen, toolbar, instance cards, palette and account guidance. Microsoft account sign-in requires an approved Microsoft application ID. In an existing development build, open Settings → APIs → Microsoft Authentication, enter the approved client ID and restart. Do not enter a password or client secret.
 
 ## Version 0.3: Flower Client and Bloom performance pack
 
 **Flower Client is not Lunar Client and has no Lunar files or dependencies.** The previous .mrpack was a generic Modrinth pack archive; Windows may have associated that file extension with Lunar or another installed launcher. This version is delivered as an explicit instance import ZIP rather than a double-clickable modpack association.
 
-Use **New Flower Client** on the Flower Launcher toolbar to create a fresh, separate Fabric 1.21.11 instance. The native importer reads the bundled ZIP and downloads the pinned third-party releases from Modrinth. The ZIP also contains our own compiled Flower Client mod and original Sakura instance icon. Existing instances are never modified.
+Use **Flower Client** on the Flower Launcher toolbar to create a fresh, separate Fabric 1.21.11 instance. The native importer reads the bundled ZIP and downloads the pinned third-party releases from Modrinth. The ZIP also contains our own compiled Flower Client mod and original Sakura instance icon. Existing instances are never modified.
 
-While the standalone Windows executable is being built, you can test the client in Prism: select **Add Instance → Import**, then browse to `launcher/resources/sakura/packs/Flower-Client-1.21.11.zip`. Select the ZIP directly; do not double-click it and do not extract it before importing.
+You can also test the client in Prism: select **Add Instance → Import**, then browse to `launcher/resources/sakura/packs/Flower-Client-1.21.11.zip`. Select the ZIP directly; do not double-click it and do not extract it before importing.
 
 ### Original Flower Client module
 

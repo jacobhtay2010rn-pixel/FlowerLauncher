@@ -339,7 +339,7 @@
     <iconset theme="launch"/>
    </property>
    <property name="text">
-    <string>&amp;Launch</string>
+    <string>&amp;Play</string>
    </property>
    <property name="toolTip">
     <string>Launch the selected instance.</string>

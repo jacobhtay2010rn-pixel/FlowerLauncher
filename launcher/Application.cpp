@@ -647,7 +647,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // Theming
         m_settings->registerSetting("IconTheme", QString("sakura"));
         m_settings->registerSetting("ApplicationTheme", QString("sakura"));
-        m_settings->registerSetting("FlowerPetalDensity", 12);
+        m_settings->registerSetting("FlowerPetalDensity", 8);
         m_settings->registerSetting("FlowerPetalSpeed", 1);
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
@@ -817,7 +817,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
         m_settings->registerSetting("StatusBarVisible", true);
 
-        m_settings->registerSetting("ToolbarsLocked", false);
+        m_settings->registerSetting("ToolbarsLocked", true);
 
         // Instance
         m_settings->registerSetting("InstSortMode", "Name");

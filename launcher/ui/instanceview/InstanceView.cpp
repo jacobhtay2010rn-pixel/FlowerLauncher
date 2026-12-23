@@ -475,41 +475,23 @@ void InstanceView::paintFlower(QPainter& painter)
     if (size.isEmpty()) return;
     if (m_flowerBackdrop.size() != size) {
         m_flowerBackdrop = QPixmap(size);
-        m_flowerBackdrop.fill(QColor("#0d0910"));
+        m_flowerBackdrop.fill(QColor("#0b0b0e"));
         QPainter p(&m_flowerBackdrop);
-        p.setRenderHint(QPainter::Antialiasing);
-        const qreal w = size.width(), h = size.height();
-        QRadialGradient glow(QPointF(w*.84,h*.72), qMax(w,h)*.60);
-        glow.setColorAt(0,QColor("#392038")); glow.setColorAt(1,QColor("#0d0910"));
-        p.fillRect(m_flowerBackdrop.rect(), QBrush(glow));
-        p.translate(w*.80,h*.85);
-        const qreal scale = qMin(w,h)/420.0;
-        p.scale(scale, scale);
-        auto branch = [&](QPointF end, QPointF c1, QPointF c2, qreal weight) {
-            QPainterPath path; path.moveTo(0,0); path.cubicTo(c1,c2,end);
-            p.setPen(QPen(QColor("#614052"),weight,Qt::SolidLine,Qt::RoundCap));
-            p.drawPath(path);
-        };
-        branch({-45,-270},{-20,-100},{40,-200},14);
-        branch({-150,-185},{20,-90},{-95,-150},8);
-        branch({125,-210},{15,-90},{115,-130},8);
-        branch({-105,-105},{-30,-40},{-70,-110},6);
-        const QPointF clusters[] = {{-45,-270},{-85,-245},{0,-226},{-150,-185},{-110,-170},{125,-210},{90,-165},{-105,-105},{45,-195}};
-        p.setPen(Qt::NoPen);
-        for (int c=0;c<9;++c) {
-            for (int k=0;k<24;++k) {
-                qreal a=k*2.39996, r=7+((k*17+c*13)%43);
-                QPointF center=clusters[c]+QPointF(qCos(a)*r,qSin(a)*r*.65);
-                p.setBrush(QColor(k%3==0 ? "#a95d89" : k%3==1 ? "#794564" : "#d38fb4"));
-                for (int petal=0;petal<5;++petal) {
-                    qreal theta=petal*1.256637;
-                    p.drawEllipse(center+QPointF(qCos(theta)*3,qSin(theta)*3),3.7,3.7);
-                }
-                p.setBrush(QColor("#edbcbe")); p.drawEllipse(center,1.5,1.5);
-            }
+        p.setRenderHint(QPainter::SmoothPixmapTransform);
+        const QPixmap artwork(":/icons/sakura/artwork/midnight-blossom.jpg");
+        if (!artwork.isNull()) {
+            const auto scaled = artwork.scaled(size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+            p.drawPixmap((size.width() - scaled.width()) / 2, (size.height() - scaled.height()) / 2, scaled);
         }
+        QLinearGradient shade(0, 0, size.width(), 0);
+        shade.setColorAt(0, QColor(11, 11, 14, 252));
+        shade.setColorAt(.40, QColor(11, 11, 14, 230));
+        shade.setColorAt(1, QColor(11, 11, 14, 38));
+        p.fillRect(m_flowerBackdrop.rect(), shade);
     }
     painter.drawPixmap(0,0,m_flowerBackdrop);
+    if (model() && model()->rowCount() > 0)
+        painter.fillRect(viewport()->rect(), QColor(11, 11, 14, 145));
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
@@ -520,8 +502,12 @@ void InstanceView::paintFlower(QPainter& painter)
         const qreal x = std::fmod(i*71.0 + t*.35 + 12*qSin(t*.015+i)+size.width(),size.width());
         const qreal y = std::fmod(i*79.0 + t*(.55+(i%4)*.17),size.height());
         painter.save(); painter.translate(x,y); painter.rotate(i*37+t*.8);
-        painter.setBrush(QColor(241,157,196,85+(i%4)*25));
-        painter.drawEllipse(QRectF(-3,-6,6,12));
+        painter.setBrush(QColor(248, 179, 207, 55 + (i%4)*20));
+        QPainterPath petal;
+        petal.moveTo(0, -5);
+        petal.cubicTo(-6, -2, -3, 4, 0, 6);
+        petal.cubicTo(4, 2, 5, -2, 0, -5);
+        painter.drawPath(petal);
         painter.restore();
     }
     painter.restore();
@@ -543,47 +529,9 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
     initViewItemOption(&option);
     option.widget = this;
 
-    if (model()->rowCount() == 0) {
-        painter.save();
-        QString emptyString = tr("Welcome!") + "\n" + tr("Click \"Add Instance\" to get started.");
-
-        // calculate the rect for the overlay
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QFont font("sans", 20);
-        font.setBold(true);
-
-        QRect bounds = viewport()->geometry();
-        bounds.moveTop(0);
-        auto innerBounds = bounds;
-        innerBounds.adjust(10, 10, -10, -10);
-
-        QColor background = QApplication::palette().color(QPalette::Base);
-        QColor foreground = QApplication::palette().color(QPalette::WindowText);
-        foreground.setAlpha(190);
-        painter.setFont(font);
-        auto fontMetrics = painter.fontMetrics();
-        auto textRect = fontMetrics.boundingRect(innerBounds, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
-        textRect.moveCenter(bounds.center());
-
-        auto wrapRect = textRect;
-        wrapRect.adjust(-10, -10, 10, 10);
-
-        // check if we are allowed to draw in our area
-        if (!event->rect().intersects(wrapRect)) {
-            return;
-        }
-
-        painter.setBrush(QBrush(background));
-        painter.setPen(foreground);
-        painter.drawRoundedRect(wrapRect, 5.0, 5.0);
-
-        painter.setPen(foreground);
-        painter.setFont(font);
-        painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
-
-        painter.restore();
+    // The MainWindow provides accessible controls for an empty library.
+    if (model()->rowCount() == 0)
         return;
-    }
 
     int wpWidth = viewport()->width();
     option.rect.setWidth(wpWidth);

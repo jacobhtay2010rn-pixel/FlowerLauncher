@@ -85,8 +85,10 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
 
     // Xbox authentication won't work without a client identifier, so disable the button if it is missing
     if (~APPLICATION->capabilities() & Application::SupportsMSA) {
-        ui->actionAddMicrosoft->setVisible(false);
-        ui->actionAddMicrosoft->setToolTip(tr("No Microsoft Authentication client ID was set."));
+        ui->actionAddMicrosoft->setEnabled(false);
+        ui->actionAddMicrosoft->setToolTip(tr("Flower Launcher needs an approved Microsoft application client ID."));
+        ui->listView->setEmptyString(tr("Microsoft sign-in is not configured yet.\n"
+            "Open Settings → APIs, enter Flower Launcher's approved Microsoft client ID, then restart."));
     }
 }
 

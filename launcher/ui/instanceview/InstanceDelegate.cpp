@@ -71,13 +71,13 @@ ListViewDelegate::ListViewDelegate(QObject* parent) : QStyledItemDelegate(parent
 
 void drawSelectionRect(QPainter* painter, const QStyleOptionViewItem& option, const QRect& rect)
 {
-    if (option.palette.color(QPalette::Base) == QColor("#0c090f")) {
+    if (option.palette.color(QPalette::Base) == QColor("#0b0b0e")) {
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         const bool selected = option.state & QStyle::State_Selected;
-        painter->setBrush(QColor(selected ? "#713958" : "#211722"));
-        painter->setPen(QPen(QColor(selected ? "#efaad0" : "#473145"), 1));
-        painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 8, 8);
+        painter->setBrush(QColor(selected ? "#452b3b" : "#19191f"));
+        painter->setPen(QPen(QColor(selected ? "#f3aecb" : "#34313a"), 1));
+        painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 10, 10);
         painter->restore();
         return;
     }
@@ -165,7 +165,8 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     textHighlightRect.adjust(0, iconSize + 5, 0, 0);
 
     // draw background
-    drawSelectionRect(painter, opt, textHighlightRect);
+    const bool sakura = opt.palette.color(QPalette::Base) == QColor("#0b0b0e");
+    drawSelectionRect(painter, opt, sakura ? opt.rect : textHighlightRect);
 
     // icon mode and state, also used for badges
     QIcon::Mode mode = QIcon::Normal;
@@ -177,7 +178,7 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
 
     // draw the icon
     {
-        iconbox.setHeight(iconSize);
+        iconbox.setHeight(iconSize + (sakura ? 6 : 0));
         opt.icon.paint(painter, iconbox, Qt::AlignCenter, mode, state);
     }
     // set the text colors

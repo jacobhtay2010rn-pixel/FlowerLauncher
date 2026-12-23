@@ -48,6 +48,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QFont>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVariant>
@@ -75,6 +76,10 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QProgressDialog>
+#include <QPushButton>
+#include <QVBoxLayout>
+#include <QTimer>
+#include <QAbstractItemModel>
 #include <QShortcut>
 #include <QStatusBar>
 #include <QTextEdit>
@@ -170,7 +175,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, &MainWindow::updateInstanceToolBarOrientation);
 
         // FIXME: why doesn't this work when done in the UI file?
-        ui->instanceToolBar->setMinimumWidth(156);
+        ui->instanceToolBar->setMinimumWidth(208);
 
         // if you try to add a widget to a toolbar in a .ui file
         // qt designer will delete it when you save the file >:(
@@ -348,14 +353,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
-        ui->horizontalLayout->setContentsMargins(8, 8, 8, 8);
+        ui->horizontalLayout->setContentsMargins(16, 16, 8, 16);
         ui->horizontalLayout->addWidget(view);
     }
     // Flower-specific controls, without replacing Prism's native instance/account operations.
     {
+        auto* brand = new QLabel(ui->mainToolBar);
+        brand->setPixmap(QIcon(":/icons/sakura/scalable/flower.svg").pixmap(30, 30));
+        brand->setContentsMargins(8, 0, 8, 0);
+        brand->setToolTip(tr("Flower Launcher"));
+        ui->mainToolBar->insertWidget(ui->actionAddInstance, brand);
         auto bloom = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Bloom Engine"), this);
         bloom->setToolTip(tr("Tune the selected Fabric 1.21.11 instance"));
         ui->mainToolBar->insertAction(ui->actionAccountsButton, bloom);
+        ui->viewMenu->addAction(bloom);
         connect(bloom, &QAction::triggered, this, [this] {
             auto inst = m_selectedInstance;
             if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) {
@@ -437,9 +448,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 (backup.isEmpty() ? QString() : tr("\nBackup: %1").arg(backup)) +
                 tr("\n\nMeasure FPS and frame times in game. For further tuning, install version-compatible performance mods in the Mods page."));
         });
-        auto newBloom = new QAction(QIcon(":/icons/sakura/scalable/new.svg"), tr("New Flower Client"), this);
+        auto newBloom = new QAction(QIcon(":/icons/sakura/scalable/new.svg"), tr("Flower Client"), this);
         newBloom->setToolTip(tr("Create a fresh Flower Client 1.21.11 instance with original branding and Bloom performance mods"));
         ui->mainToolBar->insertAction(ui->actionAccountsButton, newBloom);
+        ui->fileMenu->insertAction(ui->actionAddInstance, newBloom);
         connect(newBloom, &QAction::triggered, this, [this] {
             const auto answer = QMessageBox::question(this, tr("Create Flower Client instance"),
                 tr("Create a separate Flower Client 1.21.11 instance with original Flower branding, Sodium, Lithium, FerriteCore, ImmediatelyFast, Entity Culling, More Culling and Dynamic FPS, plus required libraries?\n\n"
@@ -461,7 +473,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             addInstance(path, {});
         });
         auto petals = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Flower Effects"), this);
-        ui->mainToolBar->insertAction(ui->actionAccountsButton, petals);
+        ui->viewMenu->addAction(petals);
+        ui->actionHelpButton->menu()->addAction(petals);
         connect(petals, &QAction::triggered, this, [this] {
             bool ok = false;
             auto* settings = APPLICATION->settings();
@@ -478,6 +491,59 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         });
         if (auto button = ui->instanceToolBar->widgetForAction(ui->actionLaunchInstance))
             button->setObjectName("flowerLaunch");
+
+        if (auto button = ui->mainToolBar->widgetForAction(newBloom))
+            button->setObjectName("flowerPrimary");
+
+        // A real, keyboard-accessible empty library, not a painted welcome message.
+        auto* viewportLayout = new QVBoxLayout(view->viewport());
+        viewportLayout->setContentsMargins(30, 20, 22, 24);
+        viewportLayout->addStretch(1);
+        auto* home = new QWidget(view->viewport());
+        home->setObjectName("flowerHome");
+        home->setMaximumWidth(370);
+        auto* homeLayout = new QVBoxLayout(home);
+        homeLayout->setContentsMargins(0, 0, 0, 0);
+        homeLayout->setSpacing(12);
+        auto* mark = new QLabel(home);
+        mark->setPixmap(QIcon(":/icons/sakura/scalable/flower.svg").pixmap(48, 48));
+        homeLayout->addWidget(mark, 0, Qt::AlignLeft);
+        auto* title = new QLabel(tr("Your Minecraft library"), home);
+        title->setObjectName("flowerHomeTitle");
+        title->setWordWrap(true);
+        QFont titleFont = title->font();
+        titleFont.setPointSize(26);
+        titleFont.setWeight(QFont::DemiBold);
+        title->setFont(titleFont);
+        homeLayout->addWidget(title);
+        auto* intro = new QLabel(tr("Create a ready-to-customise Flower Client for Fabric 1.21.11, or add any Minecraft instance."), home);
+        intro->setObjectName("flowerHomeDescription");
+        intro->setWordWrap(true);
+        homeLayout->addWidget(intro);
+        homeLayout->addSpacing(7);
+        auto* create = new QPushButton(tr("Create Flower Client"), home);
+        create->setObjectName("flowerPrimary");
+        create->setIcon(QIcon(":/icons/sakura/scalable/flower.svg"));
+        create->setMinimumHeight(46);
+        connect(create, &QPushButton::clicked, newBloom, &QAction::trigger);
+        homeLayout->addWidget(create);
+        auto* custom = new QPushButton(tr("Add custom instance"), home);
+        custom->setMinimumHeight(38);
+        connect(custom, &QPushButton::clicked, ui->actionAddInstance, &QAction::trigger);
+        homeLayout->addWidget(custom);
+        viewportLayout->addWidget(home, 0, Qt::AlignLeft);
+        viewportLayout->addStretch(2);
+        const auto refreshHome = [this, home] {
+            const bool empty = proxymodel->rowCount() == 0;
+            home->setVisible(empty);
+            // Give an empty library the full canvas. Keep the instance tools for existing installations.
+            ui->instanceToolBar->setVisible(!empty);
+        };
+        connect(proxymodel, &QAbstractItemModel::rowsInserted, this, refreshHome);
+        connect(proxymodel, &QAbstractItemModel::rowsRemoved, this, refreshHome);
+        connect(proxymodel, &QAbstractItemModel::modelReset, this, refreshHome);
+        refreshHome();
+        QTimer::singleShot(0, this, refreshHome);
     }
 
     // The cat background
@@ -486,6 +552,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionCAT->setPriority(QAction::LowPriority);
         m_catSeparator = ui->mainToolBar->insertSeparator(ui->actionCAT);
         updateCatState();
+        ui->mainToolBar->removeAction(ui->actionCAT);
+        ui->mainToolBar->removeAction(m_catSeparator);
         connect(ui->actionCAT, &QAction::toggled, this, &MainWindow::onCatToggled);
         connect(APPLICATION, &Application::currentCatChanged, this, &MainWindow::onCatChanged);
     }
@@ -560,6 +628,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             newsLabel->setText(tr("Flower Launcher • Independent Prism fork"));
             newsLabel->setEnabled(false);
             ui->actionMoreNews->setVisible(false);
+            ui->newsToolBar->hide();
+            QTimer::singleShot(0, ui->newsToolBar, &QWidget::hide);
         }
     }
 
@@ -872,6 +942,13 @@ void MainWindow::repopulateAccountsMenu()
     ui->accountsMenu->addAction(ui->actionManageAccounts);
 
     accountsButtonMenu->addActions(ui->accountsMenu->actions());
+    if (APPLICATION->getMSAClientID().isEmpty()) {
+        accountsButtonMenu->addSeparator();
+        auto* setup = accountsButtonMenu->addAction(tr("Configure Microsoft login"));
+        connect(setup, &QAction::triggered, this, [this] {
+            APPLICATION->ShowGlobalSettings(this, "apis");
+        });
+    }
 }
 
 void MainWindow::updatesAllowedChanged(bool allowed)

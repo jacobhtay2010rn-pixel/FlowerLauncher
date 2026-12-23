@@ -256,7 +256,7 @@
           <item>
            <widget class="QLabel" name="label_3">
             <property name="text">
-             <string>Note: you probably don't need to set this if logging in via Microsoft Authentication already works.</string>
+             <string>For development builds, enter an approved Microsoft application client ID (not a password or client secret). Restart Flower Launcher after changing it. New launchers require Minecraft game-service API approval.</string>
             </property>
             <property name="textFormat">
              <enum>Qt::RichText</enum>
