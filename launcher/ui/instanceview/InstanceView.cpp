@@ -78,7 +78,7 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
             if (instances->at(i)->isRunning()) return;
         const int speed = qBound(1, APPLICATION->settings()->get("FlowerPetalSpeed").toInt(), 3);
         // Integrate speed rather than multiplying elapsed time; changing settings does not teleport petals.
-        m_flowerTime += qBound<qint64>(0, elapsed, 50) * 0.001 * speed;
+        m_flowerTime += qBound(qint64(0), elapsed, qint64(50)) * 0.001 * speed;
         viewport()->update();
     });
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) { refreshFlowerAnimation(); });
