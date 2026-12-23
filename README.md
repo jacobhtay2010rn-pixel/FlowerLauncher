@@ -1,4 +1,4 @@
-# Flower Launcher • 0.5.0 development preview
+# Flower Launcher • 0.6.0 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -12,9 +12,15 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Native Prism-based C++/Qt launcher, retaining its instance grid and controls, game metadata, Java management, import/export and native mod management architecture.
 - Separate application name, binary name (`flowerlauncher.exe` on Windows), application identifier and normal data directory. Use the Flower root; do not point both launchers at the same writable directory.
 - Sakura palette, dark glass-inspired controls, original blossom app icon and Sakura icon theme. Existing icons remain available as fallbacks.
-- Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable full cherry blossoms (default), mixed blossoms and petals, or petals alone (0–36 particles), three movement speeds, and adjustable particle size. Animation targets approximately 30 updates per second with cached artwork and petal sprites. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
-- Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Extreme FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
+- Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable full cherry blossoms (default), mixed blossoms and petals, or petals alone (0–36 particles), three movement speeds, and adjustable particle size. Animation uses cached artwork and petal sprites with configurable 30, 60 or 120 updates per second targets. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
+- Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Extreme FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles, entityDistanceScaling and entityShadows keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
+
+## Version 0.6: Sakura Elite
+
+The Bloom dashboard now shows the last 30 measured log samples as separate FPS and p99 frame-time graphs, automatically refreshed every three seconds while open. These are not instantaneous FPS values; the Flower mod must be installed and its optional logging enabled. No samples are fabricated. A conservative preset suggestion uses logical CPU threads and available RAM, not a predictive benchmark; Extreme FPS and Competitive disable entity shadows when that option already exists. All other existing profile/backup safeguards remain.
+
+The Sakura library uses larger gradient cards with instance status, and the empty library offers an engine shortcut. Flower Effects adds 30/60/120 FPS animation targets (actual rate depends on hardware and OS), opacity and wallpaper brightness, and separately switchable quiet hover/click audio on Windows. Animation uses elapsed time and remains paused when the app is inactive or a game is running. The original blossoms and image are retained.
 
 ## Version 0.5: Bloom Engine dashboard
 

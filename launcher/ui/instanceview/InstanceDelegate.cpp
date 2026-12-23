@@ -37,6 +37,7 @@
 #include <QApplication>
 #include <QDebug>
 #include <QPainter>
+#include <QLinearGradient>
 #include <QTextLayout>
 #include <QTextOption>
 #include <QtMath>
@@ -75,7 +76,10 @@ void drawSelectionRect(QPainter* painter, const QStyleOptionViewItem& option, co
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         const bool selected = option.state & QStyle::State_Selected;
-        painter->setBrush(QColor(selected ? "#452b3b" : "#19191f"));
+        QLinearGradient gradient(rect.topLeft(), rect.bottomRight());
+        gradient.setColorAt(0, QColor(selected ? "#523447" : "#27212a"));
+        gradient.setColorAt(1, QColor(selected ? "#211720" : "#15151a"));
+        painter->setBrush(gradient);
         painter->setPen(QPen(QColor(selected ? "#f3aecb" : "#34313a"), 1));
         painter->drawRoundedRect(rect.adjusted(1, 1, -1, -1), 10, 10);
         painter->restore();
@@ -154,18 +158,18 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
 
     QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
 
-    const int iconSize = 48;
+    const bool sakura = opt.palette.color(QPalette::Base) == QColor("#0b0b0e");
+    const int iconSize = sakura ? 56 : 48;
     QRect iconbox = opt.rect;
     const int textMargin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, 0, opt.widget) + 1;
     QRect textRect = opt.rect;
     QRect textHighlightRect = textRect;
     // clip the decoration on top, remove width padding
-    textRect.adjust(textMargin, iconSize + textMargin + 5, -textMargin, 0);
+    textRect.adjust(textMargin, iconSize + textMargin + 5, -textMargin, sakura ? -24 : 0);
 
     textHighlightRect.adjust(0, iconSize + 5, 0, 0);
 
     // draw background
-    const bool sakura = opt.palette.color(QPalette::Base) == QColor("#0b0b0e");
     drawSelectionRect(painter, opt, sakura ? opt.rect : textHighlightRect);
 
     // icon mode and state, also used for badges
@@ -216,7 +220,17 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     // FIXME: this really has no business of being here. Make generic.
     auto instance = (BaseInstance*)index.data(InstanceList::InstancePointerRole).value<void*>();
     if (instance) {
-        drawBadges(painter, opt, instance, mode, state);
+        if (sakura) {
+            const QRect status = opt.rect.adjusted(8, opt.rect.height()-23, -8, -6);
+            auto font = opt.font;
+            font.setPointSizeF(qMax(7.0, font.pointSizeF()-1));
+            painter->setFont(font);
+            painter->setPen(QColor(instance->isRunning() ? "#a5dfb7" : instance->canLaunch() ? "#eeb5cc" : "#a59aa5"));
+            painter->drawText(status, Qt::AlignCenter, instance->isRunning() ? tr("Running") :
+                instance->canLaunch() ? tr("Ready") : tr("Not ready"));
+        } else {
+            drawBadges(painter, opt, instance, mode, state);
+        }
     }
 
     painter->restore();
@@ -237,7 +251,8 @@ QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem& option, const QMode
     QSize szz = viewItemTextSize(&opt);
     height += szz.height();
     // FIXME: maybe the icon items could scale and keep proportions?
-    QSize sz(100, height);
+    const bool sakura = opt.palette.color(QPalette::Base) == QColor("#0b0b0e");
+    QSize sz(sakura ? 136 : 100, height + (sakura ? 34 : 0));
     return sz;
 }
 

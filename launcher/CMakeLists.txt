@@ -854,6 +854,9 @@ SET(LAUNCHER_SOURCES
     ui/themes/DarkTheme.h
     ui/themes/SakuraTheme.h
     flower/BloomProfile.h
+    flower/BloomGraph.h
+    flower/FlowerSounds.h
+    flower/FlowerSounds.cpp
     ui/themes/ITheme.cpp
     ui/themes/ITheme.h
     ui/themes/HintOverrideProxyStyle.cpp
@@ -1245,6 +1248,7 @@ target_link_libraries(Launcher_logic
     Qt${QT_VERSION_MAJOR}::Widgets
     # Required for WinRT
     $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:WindowsApp>
+    $<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:winmm>
 )
 
 # MinGW has three main methods of getting WinRT headers:

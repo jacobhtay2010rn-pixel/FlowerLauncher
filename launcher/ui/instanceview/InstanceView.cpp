@@ -67,8 +67,10 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
     setAcceptDrops(true);
     setAutoScroll(true);
     setPaintCat(APPLICATION->settings()->get("TheCat").toBool());
-    m_flowerTimer.setInterval(33);
+    m_flowerTimer.setTimerType(Qt::PreciseTimer);
+    m_flowerTimer.setInterval(16);
     connect(&m_flowerTimer, &QTimer::timeout, this, [this] {
+        const auto elapsed = m_flowerClock.restart();
         if (m_cat || !isVisible() || !isActiveWindow() || APPLICATION->settings()->get("ApplicationTheme").toString() != "sakura")
             return;
         auto* instances = APPLICATION->instances();
@@ -76,7 +78,7 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
             if (instances->at(i)->isRunning()) return;
         const int speed = qBound(1, APPLICATION->settings()->get("FlowerPetalSpeed").toInt(), 3);
         // Integrate speed rather than multiplying elapsed time; changing settings does not teleport petals.
-        m_flowerTime += m_flowerTimer.interval() * 0.001 * speed;
+        m_flowerTime += qBound<qint64>(0, elapsed, 50) * 0.001 * speed;
         viewport()->update();
     });
     connect(qApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState) { refreshFlowerAnimation(); });
@@ -266,7 +268,7 @@ QString InstanceView::groupNameAt(const QPoint& point)
 
 int InstanceView::calculateItemsPerRow() const
 {
-    return qFloor((qreal)(contentWidth()) / (qreal)(itemWidth() + m_spacing));
+    return qMax(1, qFloor((qreal)(contentWidth()) / (qreal)(itemWidth() + m_spacing)));
 }
 
 int InstanceView::contentWidth() const
@@ -276,7 +278,7 @@ int InstanceView::contentWidth() const
 
 int InstanceView::itemWidth() const
 {
-    return m_itemWidth;
+    return APPLICATION->settings()->get("ApplicationTheme").toString() == "sakura" ? 136 : m_itemWidth;
 }
 
 void InstanceView::mousePressEvent(QMouseEvent* event)
@@ -464,9 +466,12 @@ void InstanceView::setPaintCat(bool visible)
 void InstanceView::refreshFlowerAnimation()
 {
     const int density = APPLICATION->settings()->get("FlowerPetalDensity").toInt();
-    if (density > 0 && qApp->applicationState() == Qt::ApplicationActive)
+    const int rate = APPLICATION->settings()->get("FlowerAnimationRate").toInt();
+    m_flowerTimer.setInterval(rate == 120 ? 8 : rate == 30 ? 33 : 16);
+    if (density > 0 && qApp->applicationState() == Qt::ApplicationActive) {
+        m_flowerClock.start();
         m_flowerTimer.start();
-    else
+    } else
         m_flowerTimer.stop();
     viewport()->update();
 }
@@ -475,7 +480,9 @@ void InstanceView::paintFlower(QPainter& painter)
 {
     const QSize size = viewport()->size();
     if (size.isEmpty()) return;
-    if (m_flowerBackdrop.size() != size) {
+    const int brightness = qBound(25, APPLICATION->settings()->get("FlowerBackdropBrightness").toInt(), 100);
+    if (m_flowerBackdrop.size() != size || m_backdropBrightness != brightness) {
+        m_backdropBrightness = brightness;
         m_flowerBackdrop = QPixmap(size);
         m_flowerBackdrop.fill(QColor("#0b0b0e"));
         QPainter p(&m_flowerBackdrop);
@@ -490,6 +497,7 @@ void InstanceView::paintFlower(QPainter& painter)
         shade.setColorAt(.40, QColor(11, 11, 14, 230));
         shade.setColorAt(1, QColor(11, 11, 14, 38));
         p.fillRect(m_flowerBackdrop.rect(), shade);
+        p.fillRect(m_flowerBackdrop.rect(), QColor(11, 11, 14, (100-brightness)*2));
     }
     painter.drawPixmap(0,0,m_flowerBackdrop);
     if (model() && model()->rowCount() > 0)
@@ -499,6 +507,7 @@ void InstanceView::paintFlower(QPainter& painter)
     if (density == 0)
         return;
     const int style = qBound(0, settings->get("FlowerParticleStyle").toInt(), 2);
+    const qreal opacityScale = qBound(10, settings->get("FlowerParticleOpacity").toInt(), 100) / 100.0;
     const qreal scale = qBound(60, settings->get("FlowerParticleScale").toInt(), 150) / 100.0;
     if (style != 2 && m_flowerBlossom.isNull()) {
         const QPixmap source(":/icons/sakura/artwork/sakura-blossom.png");
@@ -551,7 +560,7 @@ void InstanceView::paintFlower(QPainter& painter)
             painter.save();
             painter.translate(x, y);
             painter.rotate(std::fmod(angle, 360.0));
-            painter.setOpacity(opacity);
+            painter.setOpacity(opacity * opacityScale);
             painter.drawPixmap(QRectF(-width / 2, -height / 2, width, height), artwork, QRectF(artwork.rect()));
             painter.restore();
         }

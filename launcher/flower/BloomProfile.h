@@ -8,6 +8,7 @@ enum class Mode { Competitive, MaximumFps, Balanced };
 struct Profile {
     int minMiB, maxMiB, renderDistance, simulationDistance, particles;
     double entityScale;
+    bool entityShadows;
     bool valid() const { return maxMiB >= 2048; }
 };
 // Conservative heap budgets leave room for Windows, native allocations and other applications.
@@ -19,9 +20,18 @@ constexpr Profile recommend(Mode mode, std::uint64_t total, std::uint64_t availa
     const auto freeBudget = available > 1536 ? available - 1536 : 0;
     auto max = static_cast<int>(std::min({std::uint64_t(target), totalBudget, freeBudget, total / 2}));
     max = max / 256 * 256;
-    if (mode == Mode::MaximumFps) return {512, max, 6, 5, 2, .5};
-    if (mode == Mode::Competitive) return {512, max, 8, 5, 1, .75};
-    return {512, max, 12, 8, 0, 1.0};
+    if (mode == Mode::MaximumFps) return {512, max, 6, 5, 2, .5, false};
+    if (mode == Mode::Competitive) return {512, max, 8, 5, 1, .75, false};
+    return {512, max, 12, 8, 0, 1.0, true};
+}
+// Heuristic starting point, not a hardware benchmark: fewer logical threads
+// favour lower chunk/entity work. Unknown CPU data falls back to Competitive.
+constexpr Mode suggestedMode(int threads, std::uint64_t total, std::uint64_t free)
+{
+    if (threads > 0 && threads <= 4) return Mode::MaximumFps;
+    if (threads <= 8 || recommend(Mode::Balanced, total, free).maxMiB < 4096)
+        return Mode::Competitive;
+    return Mode::Balanced;
 }
 }
 
@@ -37,11 +47,12 @@ struct OptionsResult {
 // Edit only existing exact keys; preserve unknown options, line order and line endings.
 inline OptionsResult rewriteOptions(std::string_view original, const Profile& p)
 {
-    const std::array<std::pair<std::string_view, std::string>,4> values{{
+    const std::array<std::pair<std::string_view, std::string>,5> values{{
         {"renderDistance", std::to_string(p.renderDistance)},
         {"simulationDistance", std::to_string(p.simulationDistance)},
         {"particles", std::to_string(p.particles)},
-        {"entityDistanceScaling", p.entityScale == .5 ? "0.5" : p.entityScale == .75 ? "0.75" : "1.0"}
+        {"entityDistanceScaling", p.entityScale == .5 ? "0.5" : p.entityScale == .75 ? "0.75" : "1.0"},
+        {"entityShadows", p.entityShadows ? "true" : "false"}
     }};
     OptionsResult out;
     while (!original.empty()) {

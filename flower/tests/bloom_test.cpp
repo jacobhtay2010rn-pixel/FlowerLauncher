@@ -21,6 +21,12 @@ int main() {
         assert(static_cast<unsigned>(x.maxMiB)<=total/2);
         if(x.valid()) { assert(total>=static_cast<unsigned>(x.maxMiB)+4096); assert(free>=static_cast<unsigned>(x.maxMiB)+1536); }
     }
+    assert(suggestedMode(4, 16384, 10000) == Mode::MaximumFps);
+    assert(suggestedMode(8, 16384, 10000) == Mode::Competitive);
+    assert(suggestedMode(16, 16384, 10000) == Mode::Balanced);
+    assert(suggestedMode(16, 8192, 2500) == Mode::Competitive);
+    assert(rewriteOptions("entityShadows:true\n", p).bytes == "entityShadows:false\n");
+    assert(rewriteOptions("entityShadows:false\n", recommend(Mode::Balanced, 16384, 10000)).bytes == "entityShadows:true\n");
     const auto r = rewriteOptions("version:123\r\nrenderDistance:24\r\nunknown:a:b\nparticles:0\nentityDistanceScaling:1.0", p);
     assert(r.changed == 3);
     assert(r.bytes == "version:123\r\nrenderDistance:8\r\nunknown:a:b\nparticles:1\nentityDistanceScaling:0.75");

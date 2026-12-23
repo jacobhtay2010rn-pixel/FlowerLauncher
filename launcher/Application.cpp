@@ -651,6 +651,11 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("FlowerPetalSpeed", 1);
         m_settings->registerSetting("FlowerParticleStyle", 0);
         m_settings->registerSetting("FlowerParticleScale", 110);
+        m_settings->registerSetting("FlowerAnimationRate", 60);
+        m_settings->registerSetting("FlowerParticleOpacity", 100);
+        m_settings->registerSetting("FlowerBackdropBrightness", 100);
+        m_settings->registerSetting("FlowerHoverSound", true);
+        m_settings->registerSetting("FlowerClickSound", true);
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state

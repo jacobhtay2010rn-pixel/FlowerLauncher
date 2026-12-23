@@ -40,6 +40,7 @@
 #include <QListView>
 #include <QScrollBar>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QPixmap>
 #include <functional>
 #include "VisualGroup.h"
@@ -134,6 +135,8 @@ class InstanceView : public QAbstractItemView {
     mutable QCache<int, QRect> m_geometryCache;
     CatPainter* m_cat = nullptr;
     QTimer m_flowerTimer;
+    QElapsedTimer m_flowerClock;
+    int m_backdropBrightness = -1;
     qreal m_flowerTime = 0.0;
     QPixmap m_flowerBackdrop;
     QPixmap m_flowerPetal;

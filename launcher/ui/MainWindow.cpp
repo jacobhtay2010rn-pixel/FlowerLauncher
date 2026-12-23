@@ -58,6 +58,7 @@
 #include <QApplication>
 #include <QButtonGroup>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -76,6 +77,8 @@
 #include <QMap>
 #include "HardwareInfo.h"
 #include "flower/BloomProfile.h"
+#include "flower/BloomGraph.h"
+#include "flower/FlowerSounds.h"
 #include "settings/SettingsObject.h"
 #include <QKeyEvent>
 #include <QLabel>
@@ -364,6 +367,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->horizontalLayout->setContentsMargins(16, 16, 8, 16);
         ui->horizontalLayout->addWidget(view);
     }
+    new Flower::Sounds(this);
     // Flower-specific controls, without replacing Prism's native instance/account operations.
     {
         auto* brand = new QLabel(ui->mainToolBar);
@@ -391,7 +395,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             };
             QDialog dashboard(this);
             dashboard.setWindowTitle(tr("Bloom Engine"));
-            dashboard.setMinimumWidth(520);
+            dashboard.setMinimumWidth(860);
+            dashboard.resize(940, 600);
             auto* layout = new QVBoxLayout(&dashboard);
             layout->setContentsMargins(20, 18, 20, 18);
             layout->setSpacing(10);
@@ -406,6 +411,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             context->setWordWrap(true);
             layout->addWidget(context);
 
+            auto* columns = new QHBoxLayout;
+            auto* left = new QVBoxLayout;
+            auto* right = new QVBoxLayout;
+            columns->addLayout(left, 1);
+            columns->addLayout(right, 1);
+            layout->addLayout(columns, 1);
             auto* hardware = new QGroupBox(tr("Detected hardware"), &dashboard);
             auto* hw = new QFormLayout(hardware);
             auto* cpu = new QLabel(tr("%1 · %2 logical threads")
@@ -419,12 +430,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             hw->addRow(tr("CPU"), cpu);
             hw->addRow(tr("GPU"), gpu);
             hw->addRow(tr("RAM"), memory);
-            layout->addWidget(hardware);
+            left->addWidget(hardware);
 
             auto* tuning = new QGroupBox(tr("Performance profile"), &dashboard);
             auto* form = new QFormLayout(tuning);
             auto* profiles = new QComboBox(tuning);
             profiles->addItems({tr("Competitive PvP"), tr("Extreme FPS"), tr("Balanced")});
+            auto* recommendButton = new QPushButton(tuning);
+            recommendButton->setToolTip(tr("Select a conservative starting preset from logical CPU threads and free memory."));
             auto* description = new QLabel(tuning);
             description->setWordWrap(true);
             auto* heap = new QLabel(tuning);
@@ -433,11 +446,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             auto* warning = new QLabel(tuning);
             warning->setWordWrap(true);
             form->addRow(tr("Preset"), profiles);
+            form->addRow(recommendButton);
             form->addRow(description);
             form->addRow(tr("Java heap"), heap);
             form->addRow(tr("Graphics"), graphics);
             form->addRow(warning);
-            layout->addWidget(tuning);
+            left->addWidget(tuning);
+            left->addStretch(1);
 
             auto* benchmark = new QGroupBox(tr("Measured performance"), &dashboard);
             auto* statsLayout = new QVBoxLayout(benchmark);
@@ -445,6 +460,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             stats->setTextFormat(Qt::PlainText);
             stats->setWordWrap(true);
             statsLayout->addWidget(stats);
+            auto* graph = new Bloom::Graph(benchmark);
+            statsLayout->addWidget(graph, 1);
             auto* statsNote = new QLabel(tr("Local Flower Client samples only. Results depend on the world, settings and hardware; p99 is a frame-time percentile, not a guaranteed minimum FPS."), benchmark);
             statsNote->setWordWrap(true);
             statsLayout->addWidget(statsNote);
@@ -456,7 +473,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             toolsRow->addWidget(manageMods);
             toolsRow->addWidget(refresh);
             statsLayout->addLayout(toolsRow);
-            layout->addWidget(benchmark);
+            right->addWidget(benchmark, 1);
             auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close, &dashboard);
             auto* apply = buttons->button(QDialogButtonBox::Apply);
             apply->setObjectName("flowerPrimary");
@@ -469,12 +486,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 return profiles->currentIndex() == 0 ? Bloom::Mode::Competitive :
                     profiles->currentIndex() == 1 ? Bloom::Mode::MaximumFps : Bloom::Mode::Balanced;
             };
+            auto autoIndex = [] {
+                const auto mode = Bloom::suggestedMode(QThread::idealThreadCount(), HardwareInfo::totalRamMiB(), HardwareInfo::availableRamMiB());
+                return mode == Bloom::Mode::Competitive ? 0 : mode == Bloom::Mode::MaximumFps ? 1 : 2;
+            };
+            profiles->setCurrentIndex(autoIndex());
             auto config = Bloom::recommend(selectedMode(), HardwareInfo::totalRamMiB(), HardwareInfo::availableRamMiB());
             auto update = [&] {
                 auto* inst = current();
                 const auto total = HardwareInfo::totalRamMiB();
                 const auto available = HardwareInfo::availableRamMiB();
                 config = Bloom::recommend(selectedMode(), total, available);
+                recommendButton->setText(tr("Recommended: %1").arg(profiles->itemText(autoIndex())));
                 context->setText(inst ? tr("Selected instance: %1").arg(inst->name()) :
                     tr("No instance selected — explore presets now, then create a Flower Client instance to apply one."));
                 memory->setText(tr("%1 MiB total · %2 MiB available").arg(total).arg(available));
@@ -484,10 +507,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                     tr("Higher view distance and full particles with a conservative memory budget."));
                 heap->setText(config.valid() ? tr("%1–%2 MiB").arg(config.minMiB).arg(config.maxMiB) :
                     tr("Insufficient available RAM for a safe preset"));
-                graphics->setText(tr("%1 chunks render · %2 simulation · %3 particles · %4% entity distance")
+                graphics->setText(tr("%1 render · %2 simulation · %3 particles · %4% entity distance · shadows %5")
                     .arg(config.renderDistance).arg(config.simulationDistance)
                     .arg(config.particles == 0 ? tr("all") : config.particles == 1 ? tr("reduced") : tr("minimal"))
-                    .arg(qRound(config.entityScale * 100)));
+                    .arg(qRound(config.entityScale * 100)).arg(config.entityShadows ? tr("on") : tr("off")));
                 warning->setText(!supported(inst) ? tr("Profiles require a ready Fabric 1.21.11 instance.") :
                     !ready(inst) ? tr("Stop Minecraft and close its edit window before applying.") :
                     !config.valid() ? tr("Close other applications and refresh before applying.") :
@@ -497,6 +520,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 manageMods->setEnabled(inst && inst->canEdit());
                 benchmarkSettings->setEnabled(ready(inst));
                 stats->setText(tr("No recorded Flower benchmark samples yet. Enable logging and restart the game, then return here and refresh."));
+                graph->setSamples({});
                 if (!inst) return;
                 QFile log(inst->gameRoot() + "/logs/latest.log");
                 if (!log.open(QIODevice::ReadOnly)) return;
@@ -507,13 +531,30 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                     R"(Bloom benchmark: ([0-9]+[.][0-9]+) average FPS · ([0-9]+[.][0-9]+) p99-equivalent FPS · ([0-9]+[.][0-9]+) ms p99 · ([0-9]+) frames \(rolling window\))"));
                 auto matches = pattern.globalMatch(tail);
                 QRegularExpressionMatch last;
-                while (matches.hasNext()) last = matches.next();
+                QVector<Bloom::Sample> samples;
+                while (matches.hasNext()) {
+                    auto match = matches.next();
+                    const auto fps = match.captured(1).toDouble();
+                    const auto ms = match.captured(3).toDouble();
+                    if (!std::isfinite(fps) || !std::isfinite(ms) || fps <= 0 || ms <= 0) continue;
+                    last = match;
+                    samples.append({fps, ms});
+                    if (samples.size() > 30) samples.removeFirst();
+                }
+                graph->setSamples(std::move(samples));
                 if (last.hasMatch())
-                    stats->setText(tr("Average FPS: %1   |   p99 frame time: %2 ms\nP99-equivalent FPS: %3   |   Sample: %4 frames\nLatest recorded sample in latest.log (not a live FPS counter)")
+                    stats->setText(tr("Average FPS: %1   |   p99 frame time: %2 ms\nP99-equivalent FPS: %3   |   Sample: %4 frames\nLatest log sample · auto-refresh every 3 seconds")
                         .arg(last.captured(1), last.captured(3), last.captured(2), last.captured(4)));
             };
             connect(profiles, &QComboBox::currentIndexChanged, &dashboard, [&](int) { update(); });
             connect(refresh, &QPushButton::clicked, &dashboard, update);
+            connect(recommendButton, &QPushButton::clicked, &dashboard, [&] {
+                profiles->setCurrentIndex(autoIndex());
+                update();
+            });
+            QTimer monitor;
+            monitor.setInterval(3000);
+            connect(&monitor, &QTimer::timeout, &dashboard, update);
             connect(manageMods, &QPushButton::clicked, &dashboard, [&] { dashboard.done(2); });
             connect(benchmarkSettings, &QPushButton::clicked, &dashboard, [&] {
                 auto* inst = current();
@@ -546,7 +587,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                 }
             });
             update();
+            monitor.start();
             const auto result = dashboard.exec();
+            monitor.stop();
             auto inst = current();
             if (result == 2) {
                 if (inst && inst->canEdit()) APPLICATION->showInstanceWindow(inst, "mods");
@@ -556,9 +599,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             const auto mode = profiles->currentText();
             const QString optionPath = inst->gameRoot() + "/options.txt";
             const bool hasOptions = QFile::exists(optionPath);
-            const auto prompt = tr("Apply %1 to %2?\n\nHeap: %3–%4 MiB\nRender distance: %5 chunks\nSimulation distance: %6 chunks\nParticles: %7 (0 all, 1 decreased, 2 minimal)\nEntity distance: %8%\n\n%9\nNo mods, JVM flags or system settings will be changed.")
+            const auto prompt = tr("Apply %1 to %2?\n\nHeap: %3–%4 MiB\nRender distance: %5 chunks\nSimulation distance: %6 chunks\nParticles: %7 (0 all, 1 decreased, 2 minimal)\nEntity distance: %8%\nEntity shadows: %9\n\n%10\nNo mods, JVM flags or system settings will be changed.")
                 .arg(mode, inst->name()).arg(config.minMiB).arg(config.maxMiB).arg(config.renderDistance)
                 .arg(config.simulationDistance).arg(config.particles).arg(qRound(config.entityScale*100))
+                .arg(config.entityShadows ? tr("on") : tr("off"))
                 .arg(hasOptions ? tr("Existing options.txt will be backed up. Only recognised existing keys are edited.") :
                     tr("No options.txt yet: only memory will be set. Launch the game once before applying graphics settings."));
             if (QMessageBox::question(this, tr("Apply Bloom profile"), prompt) != QMessageBox::Yes) return;
@@ -665,6 +709,33 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             scale->setSuffix("%");
             form->addRow(tr("Flower size"), scale);
 
+            auto* rate = new QComboBox(&dialog);
+            rate->addItems({tr("30 FPS · low power"), tr("60 FPS · smooth"), tr("120 FPS · high refresh")});
+            const auto previousRate = settings->get("FlowerAnimationRate").toInt();
+            rate->setCurrentIndex(previousRate == 30 ? 0 : previousRate == 120 ? 2 : 1);
+            form->addRow(tr("Animation target"), rate);
+            auto* opacity = new QSpinBox(&dialog);
+            opacity->setRange(10, 100);
+            opacity->setSuffix("%");
+            opacity->setValue(settings->get("FlowerParticleOpacity").toInt());
+            form->addRow(tr("Flower opacity"), opacity);
+            auto* brightness = new QSpinBox(&dialog);
+            brightness->setRange(25, 100);
+            brightness->setSuffix("%");
+            brightness->setValue(settings->get("FlowerBackdropBrightness").toInt());
+            form->addRow(tr("Wallpaper brightness"), brightness);
+            auto* hoverSound = new QCheckBox(tr("Play soft hover sounds"), &dialog);
+            hoverSound->setChecked(settings->get("FlowerHoverSound").toBool());
+            auto* clickSound = new QCheckBox(tr("Play soft click sounds"), &dialog);
+            clickSound->setChecked(settings->get("FlowerClickSound").toBool());
+#ifdef Q_OS_WIN
+            form->addRow(tr("Sound effects"), hoverSound);
+            form->addRow(clickSound);
+#else
+            hoverSound->hide();
+            clickSound->hide();
+#endif
+
             auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
             layout->addWidget(buttons);
             connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -675,6 +746,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             settings->set("FlowerPetalDensity", count->value());
             settings->set("FlowerPetalSpeed", speed->currentIndex() + 1);
             settings->set("FlowerParticleScale", scale->value());
+            settings->set("FlowerAnimationRate", rate->currentIndex() == 0 ? 30 : rate->currentIndex() == 2 ? 120 : 60);
+            settings->set("FlowerParticleOpacity", opacity->value());
+            settings->set("FlowerBackdropBrightness", brightness->value());
+            settings->set("FlowerHoverSound", hoverSound->isChecked());
+            settings->set("FlowerClickSound", clickSound->isChecked());
             view->refreshFlowerAnimation();
         });
         if (auto button = ui->instanceToolBar->widgetForAction(ui->actionLaunchInstance))
@@ -689,7 +765,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         viewportLayout->addStretch(1);
         auto* home = new QWidget(view->viewport());
         home->setObjectName("flowerHome");
-        home->setMaximumWidth(370);
+        home->setMaximumWidth(430);
         auto* homeLayout = new QVBoxLayout(home);
         homeLayout->setContentsMargins(0, 0, 0, 0);
         homeLayout->setSpacing(12);
@@ -719,6 +795,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         custom->setMinimumHeight(38);
         connect(custom, &QPushButton::clicked, ui->actionAddInstance, &QAction::trigger);
         homeLayout->addWidget(custom);
+        auto* engine = new QPushButton(tr("Explore Bloom Engine"), home);
+        engine->setIcon(QIcon(":/icons/sakura/scalable/flower.svg"));
+        connect(engine, &QPushButton::clicked, bloom, &QAction::trigger);
+        homeLayout->addWidget(engine);
         viewportLayout->addWidget(home, 0, Qt::AlignLeft);
         viewportLayout->addStretch(2);
         const auto refreshHome = [this, home] {
