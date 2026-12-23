@@ -61,6 +61,9 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
+#include <QGroupBox>
+#include <QRegularExpression>
+#include <QThread>
 #include <QSpinBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
@@ -369,38 +372,188 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         brand->setToolTip(tr("Flower Launcher"));
         ui->mainToolBar->insertWidget(ui->actionAddInstance, brand);
         auto bloom = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Bloom Engine"), this);
-        bloom->setToolTip(tr("Tune the selected Fabric 1.21.11 instance"));
+        bloom->setToolTip(tr("Hardware, performance profiles and measured frame times"));
         ui->mainToolBar->insertAction(ui->actionAccountsButton, bloom);
         ui->viewMenu->addAction(bloom);
         connect(bloom, &QAction::triggered, this, [this] {
-            auto inst = m_selectedInstance;
-            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) {
-                QMessageBox::information(this, tr("Bloom Engine"), tr("Select a ready instance, stop Minecraft and close its edit window first."));
+            const auto id = m_selectedInstance ? m_selectedInstance->id() : QString();
+            auto current = [id]() -> MinecraftInstance* {
+                return id.isEmpty() ? nullptr : APPLICATION->instances()->getInstanceById(id);
+            };
+            auto supported = [](MinecraftInstance* inst) {
+                if (!inst || !inst->canLaunch()) return false;
+                auto profile = inst->getPackProfile();
+                return profile && profile->getComponentVersion("net.minecraft") == "1.21.11" &&
+                    !profile->getComponentVersion("net.fabricmc.fabric-loader").isEmpty();
+            };
+            auto ready = [&](MinecraftInstance* inst) {
+                return supported(inst) && !inst->isRunning() && !inst->window();
+            };
+            QDialog dashboard(this);
+            dashboard.setWindowTitle(tr("Bloom Engine"));
+            dashboard.setMinimumWidth(520);
+            auto* layout = new QVBoxLayout(&dashboard);
+            layout->setContentsMargins(20, 18, 20, 18);
+            layout->setSpacing(10);
+            auto* heading = new QLabel(tr("Bloom Engine"), &dashboard);
+            QFont titleFont = heading->font();
+            titleFont.setPointSize(22);
+            titleFont.setBold(true);
+            heading->setFont(titleFont);
+            layout->addWidget(heading);
+            auto* context = new QLabel(&dashboard);
+            context->setTextFormat(Qt::PlainText);
+            context->setWordWrap(true);
+            layout->addWidget(context);
+
+            auto* hardware = new QGroupBox(tr("Detected hardware"), &dashboard);
+            auto* hw = new QFormLayout(hardware);
+            auto* cpu = new QLabel(tr("%1 · %2 logical threads")
+                .arg(HardwareInfo::cpuInfo().trimmed()).arg(QThread::idealThreadCount()), hardware);
+            cpu->setTextFormat(Qt::PlainText);
+            cpu->setWordWrap(true);
+            auto* gpu = new QLabel(HardwareInfo::gpuInfo().join("\n"), hardware);
+            gpu->setTextFormat(Qt::PlainText);
+            gpu->setWordWrap(true);
+            auto* memory = new QLabel(hardware);
+            hw->addRow(tr("CPU"), cpu);
+            hw->addRow(tr("GPU"), gpu);
+            hw->addRow(tr("RAM"), memory);
+            layout->addWidget(hardware);
+
+            auto* tuning = new QGroupBox(tr("Performance profile"), &dashboard);
+            auto* form = new QFormLayout(tuning);
+            auto* profiles = new QComboBox(tuning);
+            profiles->addItems({tr("Competitive PvP"), tr("Extreme FPS"), tr("Balanced")});
+            auto* description = new QLabel(tuning);
+            description->setWordWrap(true);
+            auto* heap = new QLabel(tuning);
+            auto* graphics = new QLabel(tuning);
+            graphics->setWordWrap(true);
+            auto* warning = new QLabel(tuning);
+            warning->setWordWrap(true);
+            form->addRow(tr("Preset"), profiles);
+            form->addRow(description);
+            form->addRow(tr("Java heap"), heap);
+            form->addRow(tr("Graphics"), graphics);
+            form->addRow(warning);
+            layout->addWidget(tuning);
+
+            auto* benchmark = new QGroupBox(tr("Measured performance"), &dashboard);
+            auto* statsLayout = new QVBoxLayout(benchmark);
+            auto* stats = new QLabel(benchmark);
+            stats->setTextFormat(Qt::PlainText);
+            stats->setWordWrap(true);
+            statsLayout->addWidget(stats);
+            auto* statsNote = new QLabel(tr("Local Flower Client samples only. Results depend on the world, settings and hardware; p99 is a frame-time percentile, not a guaranteed minimum FPS."), benchmark);
+            statsNote->setWordWrap(true);
+            statsLayout->addWidget(statsNote);
+            auto* toolsRow = new QHBoxLayout;
+            auto* benchmarkSettings = new QPushButton(tr("Benchmark settings"), benchmark);
+            auto* manageMods = new QPushButton(tr("Manage mods"), benchmark);
+            auto* refresh = new QPushButton(tr("Refresh"), benchmark);
+            toolsRow->addWidget(benchmarkSettings);
+            toolsRow->addWidget(manageMods);
+            toolsRow->addWidget(refresh);
+            statsLayout->addLayout(toolsRow);
+            layout->addWidget(benchmark);
+            auto* buttons = new QDialogButtonBox(QDialogButtonBox::Apply | QDialogButtonBox::Close, &dashboard);
+            auto* apply = buttons->button(QDialogButtonBox::Apply);
+            apply->setObjectName("flowerPrimary");
+            apply->setText(tr("Apply profile"));
+            layout->addWidget(buttons);
+            connect(buttons, &QDialogButtonBox::rejected, &dashboard, &QDialog::reject);
+            connect(apply, &QPushButton::clicked, &dashboard, &QDialog::accept);
+
+            const auto selectedMode = [&] {
+                return profiles->currentIndex() == 0 ? Bloom::Mode::Competitive :
+                    profiles->currentIndex() == 1 ? Bloom::Mode::MaximumFps : Bloom::Mode::Balanced;
+            };
+            auto config = Bloom::recommend(selectedMode(), HardwareInfo::totalRamMiB(), HardwareInfo::availableRamMiB());
+            auto update = [&] {
+                auto* inst = current();
+                const auto total = HardwareInfo::totalRamMiB();
+                const auto available = HardwareInfo::availableRamMiB();
+                config = Bloom::recommend(selectedMode(), total, available);
+                context->setText(inst ? tr("Selected instance: %1").arg(inst->name()) :
+                    tr("No instance selected — explore presets now, then create a Flower Client instance to apply one."));
+                memory->setText(tr("%1 MiB total · %2 MiB available").arg(total).arg(available));
+                description->setText(profiles->currentIndex() == 0 ?
+                    tr("Reduced visual load while keeping more nearby entities visible.") :
+                    profiles->currentIndex() == 1 ? tr("Lowest render distance and particle load of the three presets.") :
+                    tr("Higher view distance and full particles with a conservative memory budget."));
+                heap->setText(config.valid() ? tr("%1–%2 MiB").arg(config.minMiB).arg(config.maxMiB) :
+                    tr("Insufficient available RAM for a safe preset"));
+                graphics->setText(tr("%1 chunks render · %2 simulation · %3 particles · %4% entity distance")
+                    .arg(config.renderDistance).arg(config.simulationDistance)
+                    .arg(config.particles == 0 ? tr("all") : config.particles == 1 ? tr("reduced") : tr("minimal"))
+                    .arg(qRound(config.entityScale * 100)));
+                warning->setText(!supported(inst) ? tr("Profiles require a ready Fabric 1.21.11 instance.") :
+                    !ready(inst) ? tr("Stop Minecraft and close its edit window before applying.") :
+                    !config.valid() ? tr("Close other applications and refresh before applying.") :
+                    QFile::exists(inst->gameRoot() + "/options.txt") ? tr("Existing graphics options will be backed up before editing.") :
+                    tr("No options.txt yet. Apply memory now; launch once before applying graphics."));
+                apply->setEnabled(ready(inst) && config.valid());
+                manageMods->setEnabled(inst && inst->canEdit());
+                benchmarkSettings->setEnabled(ready(inst));
+                stats->setText(tr("No recorded Flower benchmark samples yet. Enable logging and restart the game, then return here and refresh."));
+                if (!inst) return;
+                QFile log(inst->gameRoot() + "/logs/latest.log");
+                if (!log.open(QIODevice::ReadOnly)) return;
+                // Bound reads even if an instance has an unusually large log.
+                if (!log.seek(qMax<qint64>(0, log.size() - 512 * 1024))) return;
+                const auto tail = QString::fromUtf8(log.read(512 * 1024));
+                const QRegularExpression pattern(QStringLiteral(
+                    R"(Bloom benchmark: ([0-9]+[.][0-9]+) average FPS · ([0-9]+[.][0-9]+) p99-equivalent FPS · ([0-9]+[.][0-9]+) ms p99 · ([0-9]+) frames \(rolling window\))"));
+                auto matches = pattern.globalMatch(tail);
+                QRegularExpressionMatch last;
+                while (matches.hasNext()) last = matches.next();
+                if (last.hasMatch())
+                    stats->setText(tr("Average FPS: %1   |   p99 frame time: %2 ms\nP99-equivalent FPS: %3   |   Sample: %4 frames\nLatest recorded sample in latest.log (not a live FPS counter)")
+                        .arg(last.captured(1), last.captured(3), last.captured(2), last.captured(4)));
+            };
+            connect(profiles, &QComboBox::currentIndexChanged, &dashboard, [&](int) { update(); });
+            connect(refresh, &QPushButton::clicked, &dashboard, update);
+            connect(manageMods, &QPushButton::clicked, &dashboard, [&] { dashboard.done(2); });
+            connect(benchmarkSettings, &QPushButton::clicked, &dashboard, [&] {
+                auto* inst = current();
+                if (!ready(inst)) return;
+                const auto path = inst->gameRoot() + "/config/flower-client.properties";
+                if (!QFile::exists(path)) {
+                    if (QMessageBox::question(&dashboard, tr("Enable benchmark logging"),
+                        tr("Create Flower Client settings with local frame-time logging enabled? The Flower Client mod must be installed; restart Minecraft to begin recording.")) != QMessageBox::Yes) return;
+                    inst = current();
+                    if (!ready(inst) || path != inst->gameRoot() + "/config/flower-client.properties") return;
+                    QFile file(path);
+                    if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
+                        QMessageBox::warning(&dashboard, tr("Bloom Engine"), tr("Could not create the settings file."));
+                        return;
+                    }
+                    const QByteArray data("branding.windowTitle=true\nbenchmark.logFrameStats=true\n");
+                    if (file.write(data) != data.size() || !file.flush()) {
+                        file.close();
+                        QFile::remove(path);
+                        QMessageBox::warning(&dashboard, tr("Bloom Engine"), tr("Could not write the settings file."));
+                        return;
+                    }
+                    file.close();
+                    QMessageBox::information(&dashboard, tr("Bloom Engine"), tr("Local logging enabled. Start Minecraft with Flower Client installed to collect frame-time samples."));
+                } else {
+                    QMessageBox::information(&dashboard, tr("Benchmark settings"),
+                        tr("Open the existing settings file in your text editor, set benchmark.logFrameStats=true (or false to disable), save it and restart Minecraft. No data is uploaded. Flower Client must be installed."));
+                    if (!DesktopServices::openPath(path))
+                        QMessageBox::information(&dashboard, tr("Settings file"), path);
+                }
+            });
+            update();
+            const auto result = dashboard.exec();
+            auto inst = current();
+            if (result == 2) {
+                if (inst && inst->canEdit()) APPLICATION->showInstanceWindow(inst, "mods");
                 return;
             }
-            const auto id = inst->id();
-            auto profile = inst->getPackProfile();
-            if (!profile || profile->getComponentVersion("net.minecraft") != "1.21.11" ||
-                profile->getComponentVersion("net.fabricmc.fabric-loader").isEmpty()) {
-                QMessageBox::information(this, tr("Bloom Engine"), tr("This first release supports Fabric 1.21.11 only. Other instances can still use the native settings."));
-                return;
-            }
-            const auto total = HardwareInfo::totalRamMiB();
-            const auto available = HardwareInfo::availableRamMiB();
-            const QStringList modes{tr("Competitive PvP"), tr("Maximum FPS"), tr("Balanced")};
-            bool ok = false;
-            auto mode = QInputDialog::getItem(this, tr("Bloom Engine"),
-                tr("Choose a profile (RAM: %1 MiB total / %2 MiB available).\nThese settings are not benchmarked FPS guarantees.")
-                    .arg(total).arg(available), modes, 0, false, &ok);
-            if (!ok) return;
-            const auto config = Bloom::recommend(mode == modes[0] ? Bloom::Mode::Competitive :
-                mode == modes[1] ? Bloom::Mode::MaximumFps : Bloom::Mode::Balanced, total, available);
-            if (!config.valid()) {
-                QMessageBox::warning(this, tr("Bloom Engine"), tr("Not enough available system memory for a safe preset. Close other applications or adjust memory manually."));
-                return;
-            }
-            inst = APPLICATION->instances()->getInstanceById(id);
-            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) return;
+            if (result != QDialog::Accepted || !ready(inst) || !config.valid()) return;
+            const auto mode = profiles->currentText();
             const QString optionPath = inst->gameRoot() + "/options.txt";
             const bool hasOptions = QFile::exists(optionPath);
             const auto prompt = tr("Apply %1 to %2?\n\nHeap: %3–%4 MiB\nRender distance: %5 chunks\nSimulation distance: %6 chunks\nParticles: %7 (0 all, 1 decreased, 2 minimal)\nEntity distance: %8%\n\n%9\nNo mods, JVM flags or system settings will be changed.")
@@ -410,9 +563,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                     tr("No options.txt yet: only memory will be set. Launch the game once before applying graphics settings."));
             if (QMessageBox::question(this, tr("Apply Bloom profile"), prompt) != QMessageBox::Yes) return;
             inst = APPLICATION->instances()->getInstanceById(id);
-            if (!inst || !inst->canLaunch() || inst->isRunning() || inst->window()) return;
-            if (!Bloom::recommend(Bloom::Mode::Balanced, HardwareInfo::totalRamMiB(),
-                    HardwareInfo::availableRamMiB()).valid() || config.maxMiB + 1536 > HardwareInfo::availableRamMiB()) {
+            if (!ready(inst) || optionPath != inst->gameRoot() + "/options.txt") return;
+            const auto rechecked = Bloom::recommend(selectedMode(), HardwareInfo::totalRamMiB(),
+                HardwareInfo::availableRamMiB());
+            if (!rechecked.valid() || rechecked.maxMiB < config.maxMiB) {
                 QMessageBox::warning(this, tr("Bloom Engine"), tr("Available memory decreased. Reopen Bloom to recalculate."));
                 return;
             }
@@ -451,7 +605,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
                     tr("Memory settings could not be fully applied. Check Edit Instance → Settings.")) +
                 tr("\nGraphics keys changed: %1").arg(changedKeys) +
                 (backup.isEmpty() ? QString() : tr("\nBackup: %1").arg(backup)) +
-                tr("\n\nMeasure FPS and frame times in game. For further tuning, install version-compatible performance mods in the Mods page."));
+                tr("\n\nReturn to Bloom Engine after playing to view recorded frame-time samples."));
         });
         auto newBloom = new QAction(QIcon(":/icons/sakura/scalable/new.svg"), tr("Flower Client"), this);
         newBloom->setToolTip(tr("Create a fresh Flower Client 1.21.11 instance with original branding and Bloom performance mods"));

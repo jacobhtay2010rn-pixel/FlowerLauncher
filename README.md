@@ -1,4 +1,4 @@
-# Flower Launcher • 0.4.2 development preview
+# Flower Launcher • 0.5.0 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -13,8 +13,14 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Separate application name, binary name (`flowerlauncher.exe` on Windows), application identifier and normal data directory. Use the Flower root; do not point both launchers at the same writable directory.
 - Sakura palette, dark glass-inspired controls, original blossom app icon and Sakura icon theme. Existing icons remain available as fallbacks.
 - Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable full cherry blossoms (default), mixed blossoms and petals, or petals alone (0–36 particles), three movement speeds, and adjustable particle size. Animation targets approximately 30 updates per second with cached artwork and petal sprites. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
-- Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Maximum FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
+- Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Extreme FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles and entityDistanceScaling keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
+
+## Version 0.5: Bloom Engine dashboard
+
+Open **Bloom Engine** even without an instance selected to see detected CPU, GPU, physical/free RAM and previews of the three presets. RAM budgets use available memory; the CPU and GPU are displayed for reference, not used to predict FPS. Select a ready, stopped Fabric 1.21.11 instance to apply a profile. The existing backup and confirmation safeguards still apply.
+
+The dashboard can open the native Mods page for the selected instance. Benchmark settings can create an opt-in local configuration for the bundled Flower Client mod or open an existing configuration for editing. After playing, press Refresh to read the latest measured average FPS, p99 frame time and p99-equivalent FPS sample from the selected instance's latest.log. This is not a live overlay or cross-session history. No data is uploaded, and no FPS improvement is guaranteed. Microsoft sign-in still needs a separately approved application ID.
 
 ## Version 0.4: Midnight Blossom
 
