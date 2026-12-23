@@ -57,6 +57,11 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QButtonGroup>
+#include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QSpinBox>
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -476,17 +481,46 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->viewMenu->addAction(petals);
         ui->actionHelpButton->menu()->addAction(petals);
         connect(petals, &QAction::triggered, this, [this] {
-            bool ok = false;
             auto* settings = APPLICATION->settings();
-            const int density = QInputDialog::getInt(this, tr("Flower Effects"),
-                tr("Petal count (0 disables animation)"), settings->get("FlowerPetalDensity").toInt(), 0, 36, 1, &ok);
-            if (!ok) return;
-            settings->set("FlowerPetalDensity", density);
-            if (density > 0) {
-                const int speed = QInputDialog::getInt(this, tr("Flower Effects"), tr("Petal speed (1 gentle, 3 fast)"),
-                    settings->get("FlowerPetalSpeed").toInt(), 1, 3, 1, &ok);
-                if (ok) settings->set("FlowerPetalSpeed", speed);
-            }
+            QDialog dialog(this);
+            dialog.setWindowTitle(tr("Flower Effects"));
+            auto* layout = new QVBoxLayout(&dialog);
+            auto* form = new QFormLayout();
+            layout->addLayout(form);
+
+            auto* style = new QComboBox(&dialog);
+            style->addItems({tr("Full cherry blossoms"), tr("Blossoms and petals"), tr("Petals only")});
+            style->setCurrentIndex(qBound(0, settings->get("FlowerParticleStyle").toInt(), 2));
+            form->addRow(tr("Falling artwork"), style);
+
+            auto* count = new QSpinBox(&dialog);
+            count->setRange(0, 36);
+            count->setValue(settings->get("FlowerPetalDensity").toInt());
+            count->setSpecialValueText(tr("Off"));
+            form->addRow(tr("Particle count"), count);
+
+            auto* speed = new QComboBox(&dialog);
+            speed->addItems({tr("Gentle"), tr("Normal"), tr("Brisk")});
+            speed->setCurrentIndex(qBound(1, settings->get("FlowerPetalSpeed").toInt(), 3) - 1);
+            form->addRow(tr("Fall speed"), speed);
+
+            auto* scale = new QSpinBox(&dialog);
+            scale->setRange(60, 150);
+            scale->setValue(settings->get("FlowerParticleScale").toInt());
+            scale->setSingleStep(10);
+            scale->setSuffix("%");
+            form->addRow(tr("Flower size"), scale);
+
+            auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+            layout->addWidget(buttons);
+            connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+            connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+            if (dialog.exec() != QDialog::Accepted)
+                return;
+            settings->set("FlowerParticleStyle", style->currentIndex());
+            settings->set("FlowerPetalDensity", count->value());
+            settings->set("FlowerPetalSpeed", speed->currentIndex() + 1);
+            settings->set("FlowerParticleScale", scale->value());
             view->refreshFlowerAnimation();
         });
         if (auto button = ui->instanceToolBar->widgetForAction(ui->actionLaunchInstance))

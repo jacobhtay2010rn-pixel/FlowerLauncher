@@ -647,8 +647,10 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         // Theming
         m_settings->registerSetting("IconTheme", QString("sakura"));
         m_settings->registerSetting("ApplicationTheme", QString("sakura"));
-        m_settings->registerSetting("FlowerPetalDensity", 8);
+        m_settings->registerSetting("FlowerPetalDensity", 12);
         m_settings->registerSetting("FlowerPetalSpeed", 1);
+        m_settings->registerSetting("FlowerParticleStyle", 0);
+        m_settings->registerSetting("FlowerParticleScale", 110);
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state

@@ -3,3 +3,5 @@ Original Flower icon geometry: flower, new, settings, accounts, launch, folder/f
 Midnight Blossom backdrop: original generated cherry-blossom artwork created for Flower Launcher; distributed with this project.
 
 Sakura petal sprite: original generated photographic-style petal artwork created for Flower Launcher.
+
+Full sakura blossom and matching petal sprites: original generated macro-photographic artwork designed for the Midnight Blossom palette.

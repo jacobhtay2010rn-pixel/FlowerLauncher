@@ -69,7 +69,7 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
     setPaintCat(APPLICATION->settings()->get("TheCat").toBool());
     m_flowerTimer.setInterval(33);
     connect(&m_flowerTimer, &QTimer::timeout, this, [this] {
-        if (!isVisible() || !isActiveWindow() || APPLICATION->settings()->get("ApplicationTheme").toString() != "sakura")
+        if (m_cat || !isVisible() || !isActiveWindow() || APPLICATION->settings()->get("ApplicationTheme").toString() != "sakura")
             return;
         auto* instances = APPLICATION->instances();
         for (int i = 0; i < instances->count(); ++i)
@@ -494,49 +494,67 @@ void InstanceView::paintFlower(QPainter& painter)
     painter.drawPixmap(0,0,m_flowerBackdrop);
     if (model() && model()->rowCount() > 0)
         painter.fillRect(viewport()->rect(), QColor(11, 11, 14, 145));
-    const int density = qBound(0, APPLICATION->settings()->get("FlowerPetalDensity").toInt(), 36);
+    auto* settings = APPLICATION->settings();
+    const int density = qBound(0, settings->get("FlowerPetalDensity").toInt(), 36);
     if (density == 0)
         return;
-    if (m_flowerPetal.isNull()) {
+    const int style = qBound(0, settings->get("FlowerParticleStyle").toInt(), 2);
+    const qreal scale = qBound(60, settings->get("FlowerParticleScale").toInt(), 150) / 100.0;
+    if (style != 2 && m_flowerBlossom.isNull()) {
+        const QPixmap source(":/icons/sakura/artwork/sakura-blossom.png");
+        if (!source.isNull())
+            m_flowerBlossom = source.scaled(192, 192, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    if (style != 0 && m_flowerPetal.isNull()) {
         const QPixmap source(":/icons/sakura/artwork/sakura-petal.png");
-        if (source.isNull())
-            return;
-        m_flowerPetal = source.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        if (!source.isNull())
+            m_flowerPetal = source.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
 
-    // Each petal has a stable depth, drift, spin and falling velocity.
-    // The sprite itself is cached; only lightweight transforms are drawn per frame.
+    // The image sprites are cached. A far-to-near pass gives the drifting blossoms
+    // layered depth without allocating or rescaling images every animation frame.
     painter.save();
     painter.setRenderHint(QPainter::SmoothPixmapTransform);
     const qreal t = m_flowerTime;
-    constexpr qreal margin = 48.0;
+    constexpr qreal margin = 82.0;
     const auto wrap = [](qreal value, qreal span) {
         const qreal remainder = std::fmod(value, span);
         return remainder < 0 ? remainder + span : remainder;
     };
-    const qreal aspect = qreal(m_flowerPetal.width()) / m_flowerPetal.height();
-    for (int i = 0; i < density; ++i) {
-        const qreal depth = 0.32 + 0.68 * ((i * 17 + 11) % 37) / 36.0;
-        const qreal phase = i * 2.39996323;
-        const qreal fall = 12.0 + 34.0 * depth;
-        const qreal drift = (i % 2 == 0 ? 1.0 : -1.0) * (6.0 + 9.0 * depth);
-        const qreal sway = (8.0 + 18.0 * depth) * qSin(t * (0.8 + depth * 0.7) + phase);
-        const qreal x = wrap((i * 0.61803399 + 0.19) * size.width() + drift * t + sway,
-                             size.width() + 2 * margin) - margin;
-        const qreal y = wrap((i * 0.38196601 + 0.37) * size.height() + fall * t,
-                             size.height() + 2 * margin) - margin;
-        const qreal tumble = t * (0.7 + depth * 0.55) + phase;
-        const qreal facing = 0.22 + 0.78 * qAbs(qCos(tumble));
-        const qreal height = 12.0 + 24.0 * depth;
-        const qreal width = height * aspect * facing;
-        const qreal angle = 36.0 * qSin(tumble * 0.7) + (i % 2 == 0 ? 1 : -1) * t * (9 + 12 * depth) + i * 77.0;
-        painter.save();
-        painter.translate(x, y);
-        painter.rotate(std::fmod(angle, 360.0));
-        painter.setOpacity((0.45 + 0.37 * depth) * (0.65 + 0.35 * facing));
-        painter.drawPixmap(QRectF(-width / 2, -height / 2, width, height),
-                           m_flowerPetal, QRectF(m_flowerPetal.rect()));
-        painter.restore();
+    const bool hasInstances = model() && model()->rowCount() > 0;
+    for (int layer = 0; layer < 2; ++layer) {
+        for (int i = 0; i < density; ++i) {
+            const qreal depth = 0.24 + 0.76 * ((i * 17 + 11) % 37) / 36.0;
+            if ((depth >= 0.64 ? 1 : 0) != layer)
+                continue;
+            const bool blossom = style == 0 || (style == 1 && i % 3 != 2);
+            const QPixmap& artwork = blossom ? m_flowerBlossom : m_flowerPetal;
+            if (artwork.isNull())
+                continue;
+            const qreal aspect = qreal(artwork.width()) / artwork.height();
+            const qreal phase = i * 2.39996323;
+            const qreal fall = blossom ? 10.0 + 21.0 * depth : 12.0 + 34.0 * depth;
+            const qreal drift = (i % 2 == 0 ? 1.0 : -1.0) * (4.0 + 11.0 * depth);
+            const qreal sway = (8.0 + 23.0 * depth) * qSin(t * (0.65 + depth * 0.56) + phase);
+            const qreal x = wrap((i * 0.61803399 + 0.19) * size.width() + drift * t + sway,
+                                 size.width() + 2 * margin) - margin;
+            const qreal y = wrap((i * 0.38196601 + 0.37) * size.height() + fall * t,
+                                 size.height() + 2 * margin) - margin;
+            const qreal tumble = t * (0.54 + depth * 0.42) + phase;
+            // Whole flowers rock gently without shrinking to nearly invisible lines.
+            const qreal facing = blossom ? 0.70 + 0.30 * qAbs(qCos(tumble)) : 0.25 + 0.75 * qAbs(qCos(tumble));
+            const qreal height = scale * (blossom ? 19.0 + 34.0 * depth : 12.0 + 24.0 * depth);
+            const qreal width = height * aspect * facing;
+            const qreal angle = 24.0 * qSin(tumble * 0.72) +
+                (i % 2 == 0 ? 1 : -1) * t * (5 + 9 * depth) + i * 77.0;
+            const qreal opacity = (0.40 + 0.51 * depth) * (0.84 + 0.16 * facing) * (hasInstances ? 0.62 : 1.0);
+            painter.save();
+            painter.translate(x, y);
+            painter.rotate(std::fmod(angle, 360.0));
+            painter.setOpacity(opacity);
+            painter.drawPixmap(QRectF(-width / 2, -height / 2, width, height), artwork, QRectF(artwork.rect()));
+            painter.restore();
+        }
     }
     painter.restore();
 }
