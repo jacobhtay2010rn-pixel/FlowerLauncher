@@ -79,6 +79,7 @@
 #include "flower/BloomProfile.h"
 #include "flower/BloomGraph.h"
 #include "flower/FlowerSounds.h"
+#include "flower/PrismBridge.h"
 #include "settings/SettingsObject.h"
 #include <QKeyEvent>
 #include <QLabel>
@@ -675,6 +676,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
             // Native import dialog is modal; packDir stays alive for the entire import.
             addInstance(path, {});
         });
+        auto bridge = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Play via Prism"), this);
+        bridge->setToolTip(tr("Import and launch Flower Client using an independent Prism installation"));
+        ui->mainToolBar->insertAction(ui->actionAccountsButton, bridge);
+        ui->fileMenu->addAction(bridge);
+        connect(bridge, &QAction::triggered, this, [this] { Flower::showPrismBridge(this); });
         auto petals = new QAction(QIcon(":/icons/sakura/scalable/flower.svg"), tr("Flower Effects"), this);
         ui->viewMenu->addAction(petals);
         ui->actionHelpButton->menu()->addAction(petals);
@@ -799,6 +805,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         engine->setIcon(QIcon(":/icons/sakura/scalable/flower.svg"));
         connect(engine, &QPushButton::clicked, bloom, &QAction::trigger);
         homeLayout->addWidget(engine);
+        auto* externalPlay = new QPushButton(tr("Play Flower Client via Prism"), home);
+        externalPlay->setObjectName("flowerPrimary");
+        connect(externalPlay, &QPushButton::clicked, bridge, &QAction::trigger);
+        homeLayout->addWidget(externalPlay);
         viewportLayout->addWidget(home, 0, Qt::AlignLeft);
         viewportLayout->addStretch(2);
         const auto refreshHome = [this, home] {

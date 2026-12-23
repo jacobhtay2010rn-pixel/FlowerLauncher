@@ -1,4 +1,4 @@
-# Flower Launcher • 0.6.0 development preview
+# Flower Launcher • 0.7.0 development preview
 
 Flower Launcher is an **independent, unofficial fork** of Prism Launcher for Minecraft Java Edition. It is not endorsed by or affiliated with Prism Launcher, Mojang or Microsoft.
 
@@ -15,6 +15,10 @@ Flower's new source code is GPL-3.0-only. Original Sakura icon artwork in the Fl
 - Original Midnight Blossom photographic-style backdrop, a new accessible empty library with direct client creation controls, and configurable full cherry blossoms (default), mixed blossoms and petals, or petals alone (0–36 particles), three movement speeds, and adjustable particle size. Animation uses cached artwork and petal sprites with configurable 30, 60 or 120 updates per second targets. It stops updating when the launcher is inactive, hidden or Minecraft is running. Density 0 disables animated particles.
 - Bloom Engine button: opt-in Fabric 1.21.11 profiles for Competitive PvP, Extreme FPS and Balanced. It derives conservative heap recommendations from physical/free RAM and sets per-instance memory overrides. When Minecraft has already created options.txt, it changes only existing renderDistance, simulationDistance, particles, entityDistanceScaling and entityShadows keys after explicit confirmation. Original options get a timestamped backup. It does not touch other settings, the registry, JVM collector flags, mods, VSync or system priorities.
 - All upstream API defaults for Microsoft, CurseForge and Imgur are cleared; the upstream updater and news are disabled. The inherited API settings allow an approved, separately registered Microsoft client ID and CurseForge key.
+
+## Version 0.7: Prism launch bridge
+
+**Play via Prism** is an optional integration while independent Microsoft app registration and approval remain pending. Install and initialise the official Prism Launcher separately; it alone signs into Microsoft. Open the bridge, select its executable and data folder (containing prismlauncher.cfg), open Prism, add your licensed account, and import the Flower pack. Choose the newly imported instance folder from the chosen Prism data root's default instances directory, then launch via Prism's official CLI. A separate benchmark-enabled variant is imported only when the user selects local logging; the ordinary Flower pack stays unchanged. The bridge reads only instance metadata and bounded game logs, not account files, and displays recent FPS and p99 frame-time samples. It recommends Bloom settings but does not automatically modify external instances, copy credentials, share data directories or synchronise installations. Custom Prism instances directories are not supported by this first bridge. See https://prismlauncher.org/wiki/getting-started/command-line-interface/.
 
 ## Version 0.6: Sakura Elite
 

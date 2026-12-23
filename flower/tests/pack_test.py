@@ -14,6 +14,15 @@ with zipfile.ZipFile(archive) as z:
     idx=json.loads(z.read("modrinth.index.json"))
     assert z.read("icon.png")== (root/"program_info/io.flowerlauncher.FlowerLauncher_256.png").read_bytes()
     jar=z.read(client)
+with zipfile.ZipFile(res/"packs/Flower-Client-Benchmark-1.21.11.zip") as z:
+    assert z.testzip() is None
+    assert set(z.namelist())=={"modrinth.index.json","icon.png",client,"overrides/config/flower-client.properties"}
+    benchmark_idx=json.loads(z.read("modrinth.index.json"))
+    assert benchmark_idx["name"]=="Flower Client 1.21.11 - Benchmark"
+    assert benchmark_idx["files"]==idx["files"] and benchmark_idx["dependencies"]==idx["dependencies"]
+    assert z.read(client)==jar
+    assert z.read("icon.png")== (root/"program_info/io.flowerlauncher.FlowerLauncher_256.png").read_bytes()
+    assert z.read("overrides/config/flower-client.properties")==b"branding.windowTitle=true\nbenchmark.logFrameStats=true\n"
 expected=(res/"packs/flower-client-sha256.txt").read_text().strip()
 assert hashlib.sha256(jar).hexdigest()==expected
 with zipfile.ZipFile(io.BytesIO(jar)) as z:
@@ -59,5 +68,6 @@ for m in lock["mods"]:
 qrc=ElementTree.parse(res/"sakura.qrc")
 refs=[f.text for f in qrc.findall(".//file")]
 assert "packs/Flower-Client-1.21.11.zip" in refs
+assert "packs/Flower-Client-Benchmark-1.21.11.zip" in refs
 assert all((res/r).is_file() for r in refs)
 print("PASS: original Flower Client JAR and icon, 9 hash-pinned releases, dependency closure, safe resource paths, and no Lunar dependencies.")

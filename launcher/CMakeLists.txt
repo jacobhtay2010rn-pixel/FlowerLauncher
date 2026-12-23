@@ -857,6 +857,8 @@ SET(LAUNCHER_SOURCES
     flower/BloomGraph.h
     flower/FlowerSounds.h
     flower/FlowerSounds.cpp
+    flower/PrismBridge.h
+    flower/PrismBridge.cpp
     ui/themes/ITheme.cpp
     ui/themes/ITheme.h
     ui/themes/HintOverrideProxyStyle.cpp

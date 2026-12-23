@@ -656,6 +656,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("FlowerBackdropBrightness", 100);
         m_settings->registerSetting("FlowerHoverSound", true);
         m_settings->registerSetting("FlowerClickSound", true);
+        m_settings->registerSetting("FlowerPrismExecutable", QString());
+        m_settings->registerSetting("FlowerPrismRoot", QString());
+        m_settings->registerSetting("FlowerPrismInstance", QString());
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state
